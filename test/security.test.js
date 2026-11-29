@@ -20,6 +20,22 @@ test('migrazione v1 verificata, copie intatte e riapertura v2', async t => {
   const r = await store.open(dir, 'fixture-v1'); assert.equal(r.migrated, true); assert.deepEqual(fs.readFileSync(path.join(dir, 'vaultkey.vk.v1.bak')), original); assert.ok(fs.existsSync(path.join(dir, 'vaultkey.salt.v1.bak')));
   store.lock(); const next = await store.open(dir, 'fixture-v1'); assert.equal(next.vault.entries[0].createdAt, '2024-01-01T00:00:00.000Z');
 });
+test('v1 incompleto: nessuna voce persa, campi null normalizzati e password vuote salvabili', async t => {
+  const dir = folder(t), store = new VaultStore(); t.after(() => store.lock());
+  for (const [file, fixture] of [['vaultkey.vk', 'incomplete.vk.fixture'], ['vaultkey.salt', 'incomplete.salt.fixture']]) fs.copyFileSync(path.join(__dirname, 'fixtures', fixture), path.join(dir, file));
+  const original = fs.readFileSync(path.join(dir, 'vaultkey.vk'));
+  const opened = await store.open(dir, 'fixture-v1');
+  assert.equal(opened.migrated, true); assert.equal(opened.vault.entries.length, 5);
+  const entries = opened.vault.entries;
+  assert.equal(entries[0].password, ''); assert.equal(entries[1].name, 'android://hash@com.example'); assert.equal(entries[1].password, '');
+  assert.equal(entries[2].name, 'Senza nome'); assert.equal(entries[3].name, 'https://example.com'); assert.ok(entries[3].id);
+  for (const key of ['password', 'username', 'url', 'notes', 'category', 'createdAt', 'updatedAt']) assert.equal(entries[2][key], '');
+  assert.equal(entries[4].name, '  Nome  '); assert.equal(entries[4].password, ' p, " q '); assert.equal(entries[4].notes, 'Nota originale');
+  assert.deepEqual(fs.readFileSync(path.join(dir, 'vaultkey.vk.v1.bak')), original);
+  entries[0].notes = 'Modificata senza aggiungere una password';
+  const saved = store.save(opened.vault); assert.equal(saved.entries[0].password, ''); store.lock();
+  const reopened = await store.open(dir, 'fixture-v1'); assert.deepEqual(reopened.vault, saved);
+});
 test('migrazione fallita mantiene originale v1 e blocca salvataggio', async t => {
   const dir = folder(t); legacy(dir); const file = path.join(dir, 'vaultkey.vk'), original = fs.readFileSync(file);
   fs.mkdirSync(`${file}.v1.bak`); // Impedisce la creazione/verifica del backup su ogni piattaforma.
@@ -58,8 +74,28 @@ test('blocco durante derivazione non riapre sessione e chiave precedente azzerat
 });
 test('CSV RFC 4180: BOM, CRLF, virgole, doppi apici, note multilinea e spazi esatti', () => {
   const text = '\uFEFFname,url,username,password,note\r\n"Esempio",https://example.com, utente ,"  pa,ss""word  ","riga 1\r\nriga 2"\r\nErrato,::::,u,p,n\r\nIncompleta,https://example.org\r\nValido,https://example.net,u,p,n\r\n';
-  const result = importCSV(text); assert.equal(result.imported, 2); assert.equal(result.discarded, 2); assert.equal(result.entries[0].password, '  pa,ss"word  '); assert.equal(result.entries[0].username, ' utente '); assert.equal(result.entries[0].notes, 'riga 1\r\nriga 2');
-  assert.equal(importCSV(text, result.entries).duplicate, 2);
+  const result = importCSV(text); assert.equal(result.imported, 3); assert.equal(result.discarded, 1); assert.equal(result.entries[0].password, '  pa,ss"word  '); assert.equal(result.entries[0].username, ' utente '); assert.equal(result.entries[0].notes, 'riga 1\r\nriga 2');
+  assert.equal(importCSV(text, result.entries).duplicate, 3);
+});
+test('CSV: URL arbitrari conservati, nome con fallback e solo password vuote o righe malformate scartate', () => {
+  const rows = [
+    ['Nome esplicito', 'https://example.com/percorso', 'u', ' p, "q" '],
+    ['', 'https://host.example/path', 'u', 'p'],
+    ['', 'android://hash@com.example', 'u', 'p'],
+    ['', 'android://', 'u', 'p'],
+    ['', '', 'u', 'p'],
+    ['', 'google.com', 'u', 'p'],
+    ['', 'javascript:alert(1)', 'u', 'p'],
+    ['', 'ftp://ftp.example/path', 'u', 'p'],
+    ['', '  google.com  ', 'u', ' '],
+    ['Password vuota', 'https://example.org', 'u', ''],
+  ];
+  const csv = ['name,url,username,password', ...rows.map(row => row.map(value => '"' + value.replaceAll('"', '""') + '"').join(',')), 'Riga,incompleta'].join('\r\n');
+  const result = importCSV(csv); assert.equal(result.imported, 9); assert.equal(result.discarded, 2);
+  assert.deepEqual(result.entries.map(e => e.url), rows.slice(0, 9).map(row => row[1]));
+  assert.deepEqual(result.entries.map(e => e.password), rows.slice(0, 9).map(row => row[3]));
+  assert.deepEqual(result.entries.map(e => e.name), ['Nome esplicito', 'host.example', 'com.example', 'Senza nome', 'Senza nome', 'Senza nome', 'Senza nome', 'ftp.example', 'Senza nome']);
+  assert.equal(importCSV(csv, result.entries).duplicate, 9);
 });
 test('CSV Chrome, duplicati esatti e riga malformata isolata', () => {
   const r = importCSV('url,username,password,httpRealm\nhttps://example.com,u," pa,ss ",\nhttps://example.com,u," pa,ss ",\nhttps://example.com,u,p2,\nhttps://example.com,u,bad"quote,\nhttps://example.net,u,p,\n'); assert.equal(r.imported, 3); assert.equal(r.duplicate, 1); assert.equal(r.discarded, 1);

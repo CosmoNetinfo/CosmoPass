@@ -32,7 +32,18 @@ exports.run = async ({ app, window, store, describe, lock, clearClipboard, timer
     await js(`$('btn-generate').click()`); await wait(`$('gen-output')?.textContent.length === 20`); await js(`$('dialog-ok').click()`); await wait(`!$('dialog').open`); assert.equal(await js(`$('entry-password').value.length`), 20);
     await js(`saveEntry()`); assert.equal(store.vault.entries[0].createdAt, '2024-01-01T00:00:00.000Z');
     console.log('Desktop: DOM sicuro e generatore verificati');
-    const csv = path.join(root, 'finto.csv'); fs.writeFileSync(csv, '\uFEFFname,url,username,password,note\r\nCSV,https://csv.example.com,u,"  pa,ss""word  ","nota\r\nmultilinea"\r\nNon valido,no,u,p,n\r\n'); dialogs.push(csv);
+    for (const url of ['google.com', 'android://hash@com.example', '']) {
+      await js(`$('entry-url').value=${JSON.stringify(url)}; $('entry-password').value=''; state.dirty=true`);
+      assert.equal(await js(`$('detail-form').checkValidity()`), true);
+      await js(`$('detail-form').requestSubmit()`);
+      await wait(`state.dirty === false && !working`);
+      assert.equal(store.vault.entries[0].url, url); assert.equal(store.vault.entries[0].password, '');
+      if (url) assert.equal((await js(`api.openExternal(${JSON.stringify(url)})`)).success, false);
+    }
+    const reopenedEmpty = await js(`api.openVault({choice:${JSON.stringify(choice.id)},masterPassword:'fixture-v1'})`);
+    assert.equal(reopenedEmpty.success, true); assert.equal(reopenedEmpty.vault.entries[0].password, '');
+    console.log('Desktop: salvataggio password vuota e URL liberi verificato; Apri rifiuta schemi non http/https');
+    const csv = path.join(root, 'finto.csv'); fs.writeFileSync(csv, '\uFEFFname,url,username,password,note\r\nCSV,https://csv.example.com,u,"  pa,ss""word  ","nota\r\nmultilinea"\r\nPassword vuota,no,u,,n\r\n'); dialogs.push(csv);
     await js(`$('btn-import').click()`); await wait(`state.vault.entries.some(e=>e.name==='CSV')`);
     assert.equal(store.vault.entries.find(e => e.name === 'CSV').password, '  pa,ss"word  '); assert.match(await js(`$('toast-container').textContent`), /Importate: 1 · duplicate: 0 · scartate: 1/);
     dialogs.push(csv); await js(`$('btn-import').click()`); await wait(`$('toast-container').textContent.includes('duplicate: 1')`);
