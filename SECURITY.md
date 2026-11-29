@@ -16,6 +16,10 @@ La CSP usa risorse locali e `connect-src 'none'`. Font e icone non richiedono re
 
 Il controllo aggiornamenti non invia voci, password o percorsi dell’archivio. Usa la configurazione GitHub di CosmoPass, accetta soltanto versioni stabili più nuove e gestisce gli errori offline. Windows NSIS e Linux AppImage usano electron-updater; su macOS senza firma il controllo resta disponibile ma l’installazione è manuale. I pacchetti sono non firmati: non è disponibile una garanzia di autenticità basata su un certificato del produttore. Il workflow di prova ha permessi GitHub in sola lettura e non pubblica Release o tag.
 
+Download e installazione automatici sono disabilitati. Ognuna delle due operazioni richiede una conferma distinta, verificata nel main prima di chiamare electron-updater. La sola chiusura dell’app non installa un aggiornamento scaricato. L’installazione autorizzata blocca l’archivio e pulisce gli appunti prima di avviare il riavvio.
+
+Il riconoscimento dei servizi confronta il dominio esatto o un sottodominio delimitato da un punto, usando solo icone locali. Nomi delle voci, userinfo, percorso e query non determinano il servizio. I test includono domini ingannevoli e omografi. L’icona identifica una corrispondenza del catalogo: non verifica la sicurezza del sito né quella dei sottodomini.
+
 ## Blocco e limiti
 
 Il blocco azzera il Buffer della chiave attiva e svuota campi, ricerca, generatore e notifiche. Scatta dopo cinque minuti di inattività e su sospensione o blocco schermo. La pulizia appunti aspetta trenta secondi e controlla che il testo sia ancora quello copiato dall’app; avviene anche alla chiusura.

@@ -13,5 +13,7 @@ contextBridge.exposeInMainWorld('vaultAPI', {
   platform: process.platform,
   updateStatus: () => ipcRenderer.invoke('update-status'),
   checkUpdates: () => ipcRenderer.invoke('check-updates'),
+  downloadUpdate: () => ipcRenderer.invoke('download-update'),
+  installUpdate: () => ipcRenderer.invoke('install-update'),
   onUpdateStatus: callback => ipcRenderer.on('update-status', (_event, update) => callback(update)),
 });

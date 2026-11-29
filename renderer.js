@@ -11,23 +11,27 @@ function initializeIcons(root = document) { root.querySelectorAll('[data-icon]')
 function mascot(className = '') { const img = element('img', undefined, className); img.src = 'assets/mascotte.png'; img.alt = ''; img.width = 48; img.height = 60; return img; }
 function avatar(entry, el = element('span')) {
   let hash = 0; for (const c of entry.name || '') hash = (hash * 31 + c.codePointAt(0)) >>> 0;
-  el.className = `avatar tone-${hash % 5}`; el.textContent = Array.from(entry.name || '?')[0].toLocaleUpperCase('it'); return el;
+  el.className = `avatar tone-${hash % 5}`; el.replaceChildren();
+  const service = window.CosmoServices.findService(entry.url);
+  if (service) { const img = element('img'); img.src = service.icon; img.alt = service.name; el.classList.add('service-avatar'); el.append(img); }
+  else el.textContent = Array.from(entry.name || '?')[0].toLocaleUpperCase('it');
+  return el;
 }
-function toast(message, error = false) { const el = element('div', undefined, `toast${error ? ' error' : ''}`); el.append(mascot(), element('span', message)); $('toast-container').replaceChildren(el); setTimeout(() => el.remove(), error ? 16000 : 9000); }
+function toast(message, kind = 'success') { const warning = kind === true || kind === 'warning', error = kind === true; const el = element('div', undefined, `toast${error ? ' error' : ''}`); if (warning) el.append(mascot()); el.append(element('span', message)); $('toast-container').replaceChildren(el); setTimeout(() => el.remove(), warning ? 16000 : 9000); }
 function check(result) { if (!result.success) throw new Error(result.error); return result; }
 async function action(fn) { try { return await fn(); } catch (error) { toast(error.message, true); } }
 function field(id, label, type = 'text', value = '') { const wrapper = element('div'), l = element('label', label), input = element('input'); l.htmlFor = id; input.id = id; input.type = type; input.value = value; input.autocomplete = 'off'; wrapper.append(l, input); return { wrapper, input }; }
 function closeDialog(value = null) { if ($('dialog').open) $('dialog').close(); const resolve = settleDialog; settleDialog = null; resolve?.(value); $('dialog-body').replaceChildren(); }
-function modal(title, build, submit = 'Conferma') {
+function modal(title, build, submit = 'Conferma', { notice = true } = {}) {
   closeDialog(); $('dialog-title').textContent = title; $('dialog-ok').textContent = submit; $('dialog-ok').hidden = !submit;
-  const body = $('dialog-body'); body.replaceChildren(); build(body); if (!$('gen-output')) body.prepend(mascot('dialog-mascot')); $('dialog').showModal();
+  const body = $('dialog-body'); body.replaceChildren(); build(body); if (notice && !$('gen-output')) body.prepend(mascot('dialog-mascot')); $('dialog').showModal();
   return new Promise(resolve => { settleDialog = resolve; });
 }
 $('dialog-form').addEventListener('submit', e => { e.preventDefault(); if ($('gen-output')) { closeDialog($('gen-output').textContent); return; } const values = {}; $('dialog-body').querySelectorAll('input,select').forEach(input => { values[input.id] = input.type === 'checkbox' ? input.checked : input.value; }); closeDialog(values); });
 $('dialog-cancel').onclick = $('dialog-close').onclick = () => closeDialog();
 $('dialog').addEventListener('cancel', e => { e.preventDefault(); closeDialog(); });
 async function discard() { if (!state.dirty) return true; return Boolean(await modal('Modifiche non salvate', body => body.append(element('p', 'Abbandonare le modifiche a questa voce?')), 'Abbandona')); }
-function resetDetail() { state.current = null; state.dirty = false; $('detail-form').reset(); $('entry-password').type = 'password'; $('toggle-password').setAttribute('aria-label', 'Mostra password'); $('toggle-password').title = 'Mostra password'; $('detail-form').hidden = true; $('empty-detail').hidden = false; $('detail-title').textContent = 'Nuova voce'; $('detail-avatar').textContent = ''; $('detail-avatar').className = 'avatar'; $('detail-subtitle').textContent = 'Credenziale'; $('strength-label').textContent = ''; $('strength-meter').value = 0; $('entry-dates').textContent = ''; }
+function resetDetail() { state.current = null; state.dirty = false; $('detail-form').reset(); $('entry-password').type = 'password'; $('toggle-password').setAttribute('aria-label', 'Mostra password'); $('toggle-password').title = 'Mostra password'; $('detail-form').hidden = true; $('empty-detail').hidden = false; $('detail-title').textContent = 'Nuova voce'; $('detail-avatar').replaceChildren(); $('detail-avatar').className = 'avatar'; $('detail-subtitle').textContent = 'Credenziale'; $('strength-label').textContent = ''; $('strength-meter').value = 0; $('entry-dates').textContent = ''; }
 function locked() {
   state.epoch++; state.vault = null; state.category = 'all'; resetDetail(); closeDialog();
   $('toast-container').replaceChildren(); $('entries-list').replaceChildren(); $('categories').replaceChildren(); $('search-box').value = ''; $('master-pwd').value = ''; $('lock-error').textContent = '';
@@ -36,19 +40,21 @@ function locked() {
 api.onLock(locked); $('btn-lock').onclick = () => { api.lock(); locked(); };
 api.onClipboardError(() => { const message = 'Impossibile accedere agli appunti. Verifica ed elimina manualmente eventuali password copiate.'; if (state.vault) toast(message, true); else $('lock-error').textContent = message; });
 function enter(vault) { state.vault = vault; resetDetail(); document.body.classList.add('is-open'); $('screen-lock').hidden = true; $('workspace').hidden = false; $('btn-lock').hidden = false; $('status').textContent = 'Archivio aperto · locale'; render(); }
-function addChoice(choice) { state.choices = state.choices.filter(x => x.id !== choice.id); state.choices.push(choice); const option = element('option', `${choice.label} · ${choice.hasVault ? 'vault presente' : 'nessun vault'}`); option.value = choice.id; $('usb-select').append(option); $('usb-select').value = choice.id; }
-async function scan() { const result = check(await api.scanUsb()); state.choices = []; $('usb-select').replaceChildren(element('option', 'Scegli una cartella con Sfoglia')); $('usb-select').firstChild.value = ''; result.choices.forEach(addChoice); if (result.choices.length) $('usb-select').value = result.choices[0].id; }
+function renderChoices(selected) { $('usb-select').replaceChildren(element('option', 'Scegli una cartella con Sfoglia')); $('usb-select').firstChild.value = ''; for (const choice of state.choices) { const option = element('option', `${choice.label} · ${choice.hasVault ? 'presente' : 'non presente'}`); option.value = choice.id; $('usb-select').append(option); } $('usb-select').value = selected || ''; }
+function addChoice(choice) { state.choices = state.choices.filter(x => x.id !== choice.id); state.choices.push(choice); renderChoices(choice.id); }
+function updateChoices(result) { if (!result.choice) return; state.choices = state.choices.filter(choice => choice.location !== result.choice.location); state.choices.push(...(result.choices || [result.choice])); renderChoices(result.choice.id); }
+async function scan() { const result = check(await api.scanUsb()); state.choices = result.choices; renderChoices(result.choice?.id || result.choices[0]?.id); }
 $('btn-refresh-usb').onclick = () => action(scan);
-$('btn-select-folder').onclick = () => action(async () => { const result = check(await api.selectFolder()); if (result.choice) { (result.choices || [result.choice]).forEach(addChoice); $('usb-select').value = result.choice.id; } });
+$('btn-select-folder').onclick = () => action(async () => updateChoices(check(await api.selectFolder())));
 async function unlock(create = false) {
   if (working) return;
   const choice = $('usb-select').value;
   if (!choice) { $('lock-error').textContent = 'Seleziona una cartella.'; return; }
   const epoch = state.epoch; let credentials;
   if (create) {
-    const existing = state.choices.find(x => x.id === choice)?.hasVault;
+    const selected = state.choices.find(x => x.id === choice), existing = selected?.creationNeedsConfirmation;
     credentials = await modal('Crea un nuovo archivio', body => {
-      body.append(element('p', existing ? 'La cartella contiene un vault. Prima della sostituzione verrà creato un backup con data.' : 'Scegli una master password di almeno 12 caratteri. Se la dimentichi non è recuperabile.'));
+      body.append(element('p', selected?.hasCurrent ? 'cosmopass.vk è già presente. Prima di sostituirlo verrà creato un backup con data. L’eventuale vaultkey.vk resta invariato.' : selected?.hasLegacy ? 'Verrà creato cosmopass.vk accanto a vaultkey.vk. Il vecchio archivio non verrà sostituito né rinominato; prima sarà conservata una copia con data. Digita SOVRASCRIVI per confermare la creazione nella cartella già occupata.' : 'Scegli una master password di almeno 12 caratteri. Se la dimentichi non è recuperabile.'));
       for (const [id, label, type] of [['new-password', 'Nuova master password', 'password'], ['confirmation', 'Ripeti master password', 'password'], ...(existing ? [['overwrite', 'Digita SOVRASCRIVI', 'text']] : [])]) { const f = field(id, label, type); f.input.required = true; if (type === 'password') f.input.minLength = 12; body.append(f.wrapper); }
     }, 'Crea archivio');
     if (!credentials || epoch !== state.epoch) return;
@@ -58,6 +64,7 @@ async function unlock(create = false) {
   $('master-pwd').value = ''; credentials = null;
   try {
     const result = check(await (create ? api.createVault(payload) : api.openVault(payload))); if (epoch !== state.epoch) return;
+    updateChoices(result);
     enter(result.vault); $('lock-error').textContent = ''; if (result.warning) toast(result.warning, true); else if (result.migrated) toast('Vault migrato a v2. Le copie originali .v1.bak sono conservate.');
   } catch (error) { if (epoch === state.epoch) $('lock-error').textContent = error.message; }
   finally { payload.masterPassword = ''; payload.confirmation = ''; working = false; $('unlock-form').removeAttribute('aria-busy'); buttons.forEach(b => b.disabled = false); }
@@ -140,7 +147,7 @@ async function generator() {
   if (typeof password === 'string' && epoch === state.epoch && state.vault && !$('detail-form').hidden) { $('entry-password').value = password; state.dirty = true; updateStrength(); }
 }
 $('btn-generate').onclick = () => action(generator);
-$('btn-import').onclick = () => action(async () => { if (!await discard()) return; const epoch = state.epoch, r = check(await api.importCsv()); if (r.canceled || epoch !== state.epoch) return; state.vault = r.vault; resetDetail(); render(); toast(`Importate: ${r.imported} · duplicate: ${r.duplicate} · scartate: ${r.discarded}.\nCancella il CSV in chiaro dopo l'importazione.`); });
+$('btn-import').onclick = () => action(async () => { if (!await discard()) return; const epoch = state.epoch, r = check(await api.importCsv()); if (r.canceled || epoch !== state.epoch) return; state.vault = r.vault; resetDetail(); render(); toast(`Importate: ${r.imported} · duplicate: ${r.duplicate} · scartate: ${r.discarded}.\nCancella il CSV in chiaro dopo l'importazione.`, 'warning'); });
 document.addEventListener('keydown', e => {
   if (!state.vault || $('dialog').open) return;
   if (e.key === 'Escape') { e.preventDefault(); action(async () => { if (await discard()) { resetDetail(); render(); } }); return; }
@@ -152,12 +159,24 @@ for (const event of ['pointerdown', 'keydown', 'pointermove', 'wheel']) document
 window.addEventListener('beforeunload', () => api.lock());
 initializeIcons();
 let updateState = { status: 'disabled', message: 'Controllo non disponibile.' };
-api.onUpdateStatus(update => { updateState = update; $('btn-updates').title = update.status === 'ready' ? 'Aggiornamento pronto' : 'Aggiornamenti'; $('btn-updates').classList.toggle('update-ready', update.status === 'ready'); });
-$('btn-updates').onclick = () => action(async () => {
-  const initial = check(await api.updateStatus()); updateState = initial.update;
-  const result = await modal('Aggiornamenti CosmoPass', body => { body.append(element('p', updateState.message)); const link = element('button', 'Apri le versioni pubblicate'); link.type = 'button'; link.onclick = () => action(async () => check(await api.openExternal('https://github.com/CosmoNetinfo/CosmoPass/releases'))); body.append(link); }, updateState.status === 'disabled' ? 'Chiudi' : 'Controlla ora');
-  if (result && updateState.status !== 'disabled') { const checked = check(await api.checkUpdates()); updateState = checked.update; toast(updateState.message); }
+let announcedUpdate = '';
+api.onUpdateStatus(update => {
+  updateState = update; const actionable = ['available', 'ready', 'manual'].includes(update.status);
+  $('btn-updates').title = actionable ? 'Aggiornamento disponibile: apri per scegliere' : 'Aggiornamenti'; $('btn-updates').classList.toggle('update-ready', actionable);
+  const announcement = `${update.status}:${update.version}`;
+  if (actionable && announcement !== announcedUpdate) { announcedUpdate = announcement; toast(`${update.message}\nApri Aggiornamenti per scegliere come procedere.`, 'warning'); }
 });
+async function showUpdates() {
+  const initial = check(await api.updateStatus()); updateState = initial.update;
+  const status = updateState.status, version = updateState.version;
+  const label = status === 'available' ? 'Scarica…' : status === 'ready' ? 'Installa e riavvia…' : ['disabled', 'downloading', 'installing', 'manual'].includes(status) ? 'Chiudi' : 'Controlla ora';
+  const result = await modal('Aggiornamenti CosmoPass', body => { body.append(element('p', `${version ? `Versione ${version}\n` : ''}${updateState.message}`)); const link = element('button', 'Apri le versioni pubblicate'); link.type = 'button'; link.onclick = () => action(async () => check(await api.openExternal('https://github.com/CosmoNetinfo/CosmoPass/releases'))); body.append(link); }, label, { notice: ['available', 'ready', 'offline', 'manual'].includes(status) });
+  if (!result) return;
+  if (status === 'available') { const result = check(await api.downloadUpdate()); updateState = result.update; if (!result.canceled && updateState.status === 'offline') toast(updateState.message, true); }
+  else if (status === 'ready') { if (await discard()) check(await api.installUpdate()); }
+  else if (!['disabled', 'downloading', 'installing', 'manual'].includes(status)) { const checked = check(await api.checkUpdates()); updateState = checked.update; if (['available','ready','manual'].includes(updateState.status)) await showUpdates(); else toast(updateState.message, updateState.status === 'offline'); }
+}
+$('btn-updates').onclick = () => action(showUpdates);
 if (api.platform === 'darwin') document.body.classList.add('platform-darwin');
 api.onRequestClose(() => action(async () => { if (await discard()) api.closeWindow(); }));
 action(scan);

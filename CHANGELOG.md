@@ -9,6 +9,12 @@ e il progetto adotta il [Semantic Versioning](https://semver.org/lang/it/).
 
 ## 1.2.0 — Capsula e rinomina CosmoPass (sorgente, nessuna Release)
 
+Correzioni successive:
+- Dopo la creazione, selezione aggiornata su cosmopass.vk presente; il blocco non ripristina la scelta legacy. Testo di affiancamento corretto nelle cartelle con solo vaultkey.vk.
+- Riconoscimento offline di 47 servizi con icone locali in lista e dettaglio, iniziale per gli sconosciuti e test sui domini ingannevoli.
+- Mascotte rimossa dai messaggi di successo e mantenuta negli avvisi.
+- Conferme separate nel main per download e installazione degli aggiornamenti; nessuna installazione automatica alla chiusura.
+
 - Realizzazione della proposta Capsula scelta da Daniele, temi chiaro/scuro che seguono il sistema e scelta locale memorizzata.
 - Nuovo logo alieno/lucchetto, mascotte originale, icone funzionali SVG locali, tre pannelli affiancati e avatar derivati dal nome.
 - Indicatore forza testuale, generatore sempre accessibile, dialoghi e avvisi sulle modifiche non salvate, scorciatoie e layout minimo 800×600.

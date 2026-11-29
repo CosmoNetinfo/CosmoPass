@@ -15,3 +15,12 @@ braccia conserte: non è stata ridisegnata né modificata.
 Eccezione: `icons.svg` contiene solo icone funzionali originali del progetto,
 rilasciate sotto MIT come il codice, copyright 2026 CosmoPass Contributors.
 I caratteri tipografici sono quelli di sistema; non sono inclusi font remoti.
+
+Le icone di servizi esterni in `services/` provengono da **Simple Icons
+16.39.0**, con tracciati locali e colore del catalogo. Non sono marchi
+Cosmonet e non rientrano nella riserva dei loghi CosmoPass: sono soggette
+alla licenza CC0 del catalogo e ai diritti dei rispettivi titolari dei
+marchi. Licenza integrale, disclaimer, fonti e indicazioni specifiche sono
+in `services/LICENSE-SIMPLE-ICONS.txt`, `services/DISCLAIMER-SIMPLE-ICONS.txt`
+e `services/PROVENIENZA.txt`. Il riconoscimento dell’icona non certifica
+l’autenticità del sito o del sottodominio.

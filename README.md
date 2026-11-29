@@ -18,7 +18,7 @@ CosmoPass è il nuovo nome di VaultKey. La versione 1.2.0 realizza la proposta *
 | ![Dettaglio chiaro](docs/screenshots/dettaglio-chiaro.png) | ![Dettaglio scuro](docs/screenshots/dettaglio-scuro.png) |
 | ![Generatore chiaro](docs/screenshots/generatore-chiaro.png) | ![Generatore scuro](docs/screenshots/generatore-scuro.png) |
 
-Schermate acquisite dall’app con dati inventati. Altre immagini in [docs/screenshots](docs/screenshots), compreso il layout a 800×600. La mascotte appare nel blocco, negli stati vuoti e negli avvisi; le voci usano iniziali colorate.
+Schermate acquisite dall’app con dati inventati. Altre immagini in [docs/screenshots](docs/screenshots), compreso il layout a 800×600. La mascotte appare nel blocco, negli stati vuoti e negli avvisi, mai nei messaggi di successo. Lista e dettaglio riconoscono 47 servizi dal dominio esatto o dai suoi sottodomini e usano icone locali; per i servizi sconosciuti resta l’iniziale colorata. Il riconoscimento non certifica l’autenticità del sito.
 
 ## Pacchetti di prova e download
 
@@ -49,7 +49,7 @@ Scorciatoie Ctrl/Cmd+N nuova voce, F ricerca, S salva, L blocca. Esc chiude il d
 
 ## Compatibilità con VaultKey
 
-I **nuovi** archivi si chiamano `cosmopass.vk` e usano il formato v2 a file unico. Gli archivi esistenti `vaultkey.vk` e l’eventuale `vaultkey.salt` **non vengono rinominati**. Se una cartella contiene entrambi i tipi di archivio, puoi scegliere quello attuale o quello indicato come “archivio precedente”. I salvataggi mantengono il nome dell’archivio aperto.
+I **nuovi** archivi si chiamano `cosmopass.vk` e usano il formato v2 a file unico. Gli archivi esistenti `vaultkey.vk` e l’eventuale `vaultkey.salt` **non vengono rinominati**. Se una cartella contiene entrambi i tipi di archivio, puoi scegliere il file dal suo nome. Dopo la creazione viene selezionato `cosmopass.vk`, indicato come presente, anche al successivo blocco e sblocco. I salvataggi mantengono il nome dell’archivio aperto.
 
 Al primo sblocco di un v1, CosmoPass conserva `vaultkey.vk.v1.bak` e `vaultkey.salt.v1.bak`, migra il contenuto nello stesso `vaultkey.vk` e lo rilegge per verificare la cifratura. Se la migrazione fallisce, il v1 resta disponibile e le modifiche vengono bloccate. Voci con password vuota, campi mancanti o null vengono conservate e normalizzate.
 
@@ -57,10 +57,10 @@ Ogni salvataggio conserva la versione precedente in `.bak`. La sovrascrittura ri
 
 ## Aggiornamenti automatici
 
-L’app installata controlla GitHub all’avvio e ogni quattro ore. Puoi usare il pulsante **Aggiornamenti** per un controllo manuale. Scarica soltanto versioni stabili più nuove; un errore di rete lascia l’app utilizzabile offline.
+L’app installata controlla GitHub all’avvio e ogni quattro ore. Puoi usare il pulsante **Aggiornamenti** per un controllo manuale. Propone soltanto versioni stabili più nuove; un errore di rete lascia l’app utilizzabile offline. Il controllo non avvia il download: l’app avvisa e chiede una conferma per scaricare, poi una seconda conferma per installare e riavviare.
 
-- **Windows NSIS:** download automatico, installazione alla successiva chiusura dell’app; salva le modifiche prima di chiudere.
-- **Linux AppImage:** stesso comportamento quando l’app è avviata come AppImage e il file può essere aggiornato.
+- **Windows NSIS:** scegli **Scarica**, conferma il download e, quando è pronto, scegli **Installa e riavvia** e conferma separatamente. La sola chiusura dell’app non installa l’aggiornamento.
+- **Linux AppImage:** stesso comportamento con conferme separate quando l’app è avviata come AppImage e il file può essere aggiornato.
 - **macOS senza firma Apple:** controllo della versione e installazione manuale. L’auto-update nativo richiede un’app firmata, come indicato dalla [documentazione Electron](https://github.com/electron/electron/blob/main/docs/api/auto-updater.md).
 - **Sviluppo:** nessun controllo di rete. Gli artifact di Actions servono alle prove e non alimentano l’auto-update: questo legge le future Releases autorizzate e i relativi `latest*.yml`.
 

@@ -2,12 +2,14 @@
 const { app, BrowserWindow, ipcMain, dialog, shell, session, powerMonitor, clipboard } = require('electron');
 const path = require('node:path'), fs = require('node:fs'), os = require('node:os');
 const { randomUUID } = require('node:crypto');
-const { VaultStore, errorMessage, resolveArchive, DB, LEGACY_DB } = require('./lib/vault-store');
+const { VaultStore, errorMessage, resolveArchive, DB, LEGACY_DB, SALT } = require('./lib/vault-store');
 const { importCSV } = require('./lib/csv');
 const { generate } = require('./lib/generator');
 const { createUpdateController } = require('./lib/updater');
 let updateController;
 const store = new VaultStore(), choices = new Map();
+const locations = new Map();
+let selectedChoice;
 let window, inactivity, clipboardTimer, copied = null, busy = false;
 let clipboardWork = Promise.resolve(), quitCleaned = false, closeApproved = false;
 const smoke = !app.isPackaged && process.argv.includes('--cosmopass-smoke');
@@ -29,9 +31,13 @@ function clearClipboard() {
 function lock() { clearTimeout(inactivity); store.lock(); clearClipboard(); if (window && !window.isDestroyed()) window.webContents.send('locked'); }
 function activity() { clearTimeout(inactivity); if (store.session) inactivity = setTimeout(lock, 300 * 1000); }
 function describe(folder, archive) {
-  const filename = resolveArchive(folder, archive), id = randomUUID(); choices.set(id, { folder, filename });
+  const filename = resolveArchive(folder, archive);
+  const known = [...choices].find(([, value]) => value.folder === folder && value.filename === filename);
+  const id = known?.[0] || randomUUID(); choices.set(id, { folder, filename });
+  if (!locations.has(folder)) locations.set(folder, randomUUID());
   const label = path.basename(folder) || folder.slice(0, 2);
-  return { id, label: `${label}${filename === LEGACY_DB ? ' · archivio precedente' : ''}`, hasVault: fs.existsSync(path.join(folder, filename)) };
+  const hasCurrent = fs.existsSync(path.join(folder, DB)), hasLegacy = fs.existsSync(path.join(folder, LEGACY_DB));
+  return { id, location: locations.get(folder), archive: filename === DB ? 'current' : 'legacy', label: `${label} · ${filename}`, hasVault: fs.existsSync(path.join(folder, filename)), hasCurrent, hasLegacy, creationNeedsConfirmation: hasCurrent || hasLegacy || fs.existsSync(path.join(folder, SALT)) };
 }
 function describeChoices(folder) {
   const filenames = [DB, LEGACY_DB].filter(name => fs.existsSync(path.join(folder, name)));
@@ -86,16 +92,16 @@ function handler(name, callback, { unlocked = false, serial = true } = {}) {
 }
 function folderFor(id) { const folder = choices.get(id); if (!folder) throw new Error('Seleziona una cartella.'); return folder; }
 async function directory(title) { const result = await dialog.showOpenDialog(window, { title, properties: ['openDirectory', 'createDirectory'] }); return result.canceled ? null : result.filePaths[0]; }
-handler('scan-usb', async () => { choices.clear(); const folders = await drives(); return { choices: [...new Set(folders)].flatMap(describeChoices) }; });
-handler('select-folder', async () => { const folder = await directory('Seleziona la cartella dell’archivio'); const options = folder ? describeChoices(folder) : []; return { choice: options[0] || null, choices: options }; });
+handler('scan-usb', async () => { const folders = await drives(); if (selectedChoice) folders.unshift(selectedChoice.folder); const options = [...new Set(folders)].flatMap(describeChoices); const choice = selectedChoice ? options.find(option => option.id === describe(selectedChoice.folder, selectedChoice.filename).id) : options[0]; return { choices: options, choice: choice || null }; });
+handler('select-folder', async () => { const folder = await directory('Seleziona la cartella dell’archivio'); const options = folder ? describeChoices(folder) : []; if (options[0]) selectedChoice = choices.get(options[0].id); return { choice: options[0] || null, choices: options }; });
 handler('create-vault', async ({ choice, masterPassword, confirmation, overwrite }) => {
   const { folder } = folderFor(choice);
-  try { const vault = await store.create(folder, masterPassword, confirmation, overwrite); activity(); return { vault }; }
+  try { const vault = await store.create(folder, masterPassword, confirmation, overwrite); selectedChoice = { folder, filename: DB }; const options = describeChoices(folder); activity(); return { vault, choices: options, choice: options.find(option => option.archive === 'current') }; }
   catch (error) { return { success: false, ...errorMessage(error, folder) }; }
 });
 handler('open-vault', async ({ choice, masterPassword }) => {
   const { folder, filename } = folderFor(choice);
-  try { const result = await store.open(folder, masterPassword, filename); activity(); return result; }
+  try { const result = await store.open(folder, masterPassword, filename); selectedChoice = { folder, filename }; activity(); return { ...result, choice: describe(folder, filename), choices: describeChoices(folder) }; }
   catch (error) { return { success: false, ...errorMessage(error, folder) }; }
 });
 handler('save-vault', vault => { const saved = store.save(vault); activity(); return { vault: saved }; }, { unlocked: true });
@@ -128,6 +134,19 @@ handler('copy', async ({ text }) => {
 handler('open-external', async url => { const parsed = new URL(url); if (!['http:', 'https:'].includes(parsed.protocol)) throw new Error('Sono ammessi solo URL http e https.'); await shell.openExternal(parsed.href); return {}; }, { serial: false });
 handler('update-status', () => ({ update: updateController.getState() }), { serial: false });
 handler('check-updates', async () => ({ update: await updateController.check() }), { serial: false });
+async function confirmUpdate(install) {
+  const before = updateController.getState(), expected = install ? 'ready' : 'available';
+  if (before.status !== expected) throw new Error('Stato dell’aggiornamento non disponibile.');
+  const result = await dialog.showMessageBox(window, { type: 'question', buttons: [install ? 'Installa e riavvia' : 'Scarica', 'Annulla'], defaultId: 1, cancelId: 1, noLink: true, title: 'Aggiornamento CosmoPass', message: `${install ? 'Installare' : 'Scaricare'} CosmoPass ${before.version}?`, detail: install ? 'CosmoPass verrà chiuso e riavviato. Verifica di aver salvato le modifiche.' : 'Il download partirà solo con questa conferma. Prima dell’installazione verrà chiesto un nuovo consenso.' });
+  if (result.response !== 0) return { canceled: true, update: updateController.getState() };
+  const after = updateController.getState();
+  if (after.status !== expected || after.version !== before.version) throw new Error('L’aggiornamento è cambiato: riprova e conferma la versione corrente.');
+  if (!install) return { update: await updateController.download(true) };
+  lock(); await clearClipboard(); closeApproved = true;
+  try { return { update: updateController.install(true) }; } catch (error) { closeApproved = false; throw error; }
+}
+handler('download-update', () => confirmUpdate(false));
+handler('install-update', () => confirmUpdate(true));
 ipcMain.on('lock', event => { if (event.sender === window?.webContents) lock(); });
 ipcMain.on('activity', event => { if (event.sender === window?.webContents) activity(); });
 ipcMain.on('close-window', event => { if (event.sender === window?.webContents) { closeApproved = true; app.quit(); } });
@@ -139,7 +158,7 @@ function createWindow() {
   window.webContents.on('will-attach-webview', event => event.preventDefault());
   window.on('close', event => { if (store.session && !closeApproved) { event.preventDefault(); window.webContents.send('request-close'); } else lock(); }); window.once('ready-to-show', () => window.show());
   window.loadFile(path.join(__dirname, 'index.html'));
-  if (smoke) window.webContents.once('did-finish-load', () => require('./tools/desktop-smoke.cjs').run({ app, window, store, choices, describe, lock, clearClipboard, timers: () => ({ inactivity, clipboardTimer }) }).catch(error => { console.error(error); app.exit(1); }));
+  if (smoke) window.webContents.once('did-finish-load', () => require('./tools/desktop-smoke.cjs').run({ app, window, store, choices, describe, lock, clearClipboard, timers: () => ({ inactivity, clipboardTimer }), setUpdateController: value => { updateController.dispose(); updateController = value; } }).catch(error => { console.error(error); app.exit(1); }));
 }
 if (!app.requestSingleInstanceLock()) app.quit();
 else {

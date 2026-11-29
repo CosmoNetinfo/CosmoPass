@@ -1,0 +1,195 @@
+Icone locali dei servizi — Simple Icons 16.39.0
+Origine: https://www.npmjs.com/package/simple-icons/v/16.39.0
+Progetto: https://github.com/simple-icons/simple-icons
+Licenza: CC0-1.0, testo integrale in LICENSE-SIMPLE-ICONS.txt.
+Gli SVG sono copie dei tracciati originali, con il colore del catalogo applicato.
+I marchi rimangono dei rispettivi titolari; il riconoscimento non certifica il sito.
+
+Google: assets/services/google.svg
+  Fonte: https://partnermarketinghub.withgoogle.com
+  Linee guida: https://about.google/brand-resource-center/brand-elements/
+  Licenza specifica indicata: vedere CC0 e disclaimer del catalogo
+Gmail: assets/services/gmail.svg
+  Fonte: https://fonts.gstatic.com/s/i/productlogos/gmail_2020q4/v8/192px.svg
+  Linee guida: non indicate nel catalogo
+  Licenza specifica indicata: vedere CC0 e disclaimer del catalogo
+Google Drive: assets/services/googledrive.svg
+  Fonte: https://developers.google.com/drive/web/branding
+  Linee guida: non indicate nel catalogo
+  Licenza specifica indicata: vedere CC0 e disclaimer del catalogo
+Google Calendar: assets/services/googlecalendar.svg
+  Fonte: https://fonts.gstatic.com/s/i/productlogos/calendar_2020q4/v8/192px.svg
+  Linee guida: non indicate nel catalogo
+  Licenza specifica indicata: vedere CC0 e disclaimer del catalogo
+YouTube: assets/services/youtube.svg
+  Fonte: https://www.youtube.com/howyoutubeworks/resources/brand-resources/#logos-icons-and-colors
+  Linee guida: https://www.youtube.com/howyoutubeworks/resources/brand-resources/#logos-icons-and-colors
+  Licenza specifica indicata: vedere CC0 e disclaimer del catalogo
+Facebook: assets/services/facebook.svg
+  Fonte: https://about.meta.com/brand/resources/facebook/logo
+  Linee guida: https://about.meta.com/brand/resources/facebook/logo
+  Licenza specifica indicata: vedere CC0 e disclaimer del catalogo
+Instagram: assets/services/instagram.svg
+  Fonte: https://about.meta.com/brand/resources/instagram
+  Linee guida: https://about.meta.com/brand/resources/instagram
+  Licenza specifica indicata: vedere CC0 e disclaimer del catalogo
+WhatsApp: assets/services/whatsapp.svg
+  Fonte: https://about.meta.com/brand/resources/whatsapp/whatsapp-brand
+  Linee guida: https://about.meta.com/brand/resources/whatsapp/whatsapp-brand
+  Licenza specifica indicata: vedere CC0 e disclaimer del catalogo
+Threads: assets/services/threads.svg
+  Fonte: https://www.meta.com/brand/resources/instagram/threads
+  Linee guida: https://www.meta.com/brand/resources/instagram/threads
+  Licenza specifica indicata: vedere CC0 e disclaimer del catalogo
+Telegram: assets/services/telegram.svg
+  Fonte: https://telegram.org/tour/screenshots
+  Linee guida: non indicate nel catalogo
+  Licenza specifica indicata: vedere CC0 e disclaimer del catalogo
+Signal: assets/services/signal.svg
+  Fonte: https://signal.org/brand
+  Linee guida: https://signal.org/brand
+  Licenza specifica indicata: vedere CC0 e disclaimer del catalogo
+Discord: assets/services/discord.svg
+  Fonte: https://discord.com/branding
+  Linee guida: https://discord.com/branding
+  Licenza specifica indicata: vedere CC0 e disclaimer del catalogo
+Zoom: assets/services/zoom.svg
+  Fonte: https://brand.zoom.us/media-library/
+  Linee guida: https://brand.zoom.us/usage-legal/
+  Licenza specifica indicata: vedere CC0 e disclaimer del catalogo
+Dropbox: assets/services/dropbox.svg
+  Fonte: https://www.dropbox.com/branding
+  Linee guida: non indicate nel catalogo
+  Licenza specifica indicata: vedere CC0 e disclaimer del catalogo
+GitHub: assets/services/github.svg
+  Fonte: https://github.com/logos
+  Linee guida: https://github.com/logos
+  Licenza specifica indicata: vedere CC0 e disclaimer del catalogo
+GitLab: assets/services/gitlab.svg
+  Fonte: https://about.gitlab.com/press/press-kit/
+  Linee guida: https://about.gitlab.com/handbook/marketing/corporate-marketing/brand-activation/trademark-guidelines/
+  Licenza specifica indicata: vedere CC0 e disclaimer del catalogo
+Bitbucket: assets/services/bitbucket.svg
+  Fonte: https://atlassian.design/resources/logo-library
+  Linee guida: https://atlassian.design/foundations/logos
+  Licenza specifica indicata: vedere CC0 e disclaimer del catalogo
+Stack Overflow: assets/services/stackoverflow.svg
+  Fonte: https://stackoverflow.design/brand/logo/
+  Linee guida: https://stackoverflow.com/legal/trademark-guidance
+  Licenza specifica indicata: vedere CC0 e disclaimer del catalogo
+Reddit: assets/services/reddit.svg
+  Fonte: https://www.redditinc.com/brand
+  Linee guida: https://www.redditinc.com/brand
+  Licenza specifica indicata: vedere CC0 e disclaimer del catalogo
+Pinterest: assets/services/pinterest.svg
+  Fonte: https://business.pinterest.com/en/brand-guidelines
+  Linee guida: https://business.pinterest.com/en/brand-guidelines
+  Licenza specifica indicata: vedere CC0 e disclaimer del catalogo
+TikTok: assets/services/tiktok.svg
+  Fonte: https://tiktok.com
+  Linee guida: non indicate nel catalogo
+  Licenza specifica indicata: vedere CC0 e disclaimer del catalogo
+Twitch: assets/services/twitch.svg
+  Fonte: https://brand.twitch.tv
+  Linee guida: https://brand.twitch.tv
+  Licenza specifica indicata: vedere CC0 e disclaimer del catalogo
+Spotify: assets/services/spotify.svg
+  Fonte: https://developer.spotify.com/documentation/general/design-and-branding/#using-our-logo
+  Linee guida: https://developer.spotify.com/documentation/general/design-and-branding/#using-our-logo
+  Licenza specifica indicata: vedere CC0 e disclaimer del catalogo
+Apple: assets/services/apple.svg
+  Fonte: https://www.apple.com
+  Linee guida: non indicate nel catalogo
+  Licenza specifica indicata: vedere CC0 e disclaimer del catalogo
+iCloud: assets/services/icloud.svg
+  Fonte: https://commons.wikimedia.org/wiki/File:ICloud_logo.svg
+  Linee guida: non indicate nel catalogo
+  Licenza specifica indicata: vedere CC0 e disclaimer del catalogo
+Netflix: assets/services/netflix.svg
+  Fonte: https://brand.netflix.com/en/assets/logos
+  Linee guida: https://brand.netflix.com/en/assets/logos
+  Licenza specifica indicata: vedere CC0 e disclaimer del catalogo
+PayPal: assets/services/paypal.svg
+  Fonte: https://www.paypal.com/us
+  Linee guida: https://newsroom.paypal-corp.com/media-resources
+  Licenza specifica indicata: vedere CC0 e disclaimer del catalogo
+eBay: assets/services/ebay.svg
+  Fonte: https://go.developer.ebay.com/logos
+  Linee guida: non indicate nel catalogo
+  Licenza specifica indicata: vedere CC0 e disclaimer del catalogo
+Airbnb: assets/services/airbnb.svg
+  Fonte: https://www.airbnb.com
+  Linee guida: non indicate nel catalogo
+  Licenza specifica indicata: vedere CC0 e disclaimer del catalogo
+Steam: assets/services/steam.svg
+  Fonte: https://partner.steamgames.com/doc/marketing/branding
+  Linee guida: https://partner.steamgames.com/doc/marketing/branding
+  Licenza specifica indicata: vedere CC0 e disclaimer del catalogo
+Epic Games: assets/services/epicgames.svg
+  Fonte: https://dev.epicgames.com/docs/services/en-US/EpicAccountServices/DesignGuidelines/index.html#epicgamesbrandguidelines
+  Linee guida: https://dev.epicgames.com/docs/services/en-US/EpicAccountServices/DesignGuidelines/index.html#epicgamesbrandguidelines
+  Licenza specifica indicata: vedere CC0 e disclaimer del catalogo
+Notion: assets/services/notion.svg
+  Fonte: https://www.notion.so
+  Linee guida: non indicate nel catalogo
+  Licenza specifica indicata: vedere CC0 e disclaimer del catalogo
+Trello: assets/services/trello.svg
+  Fonte: https://atlassian.design/resources/logo-library
+  Linee guida: https://atlassian.design/foundations/logos
+  Licenza specifica indicata: vedere CC0 e disclaimer del catalogo
+Asana: assets/services/asana.svg
+  Fonte: https://asana.com/brand
+  Linee guida: https://asana.com/brand
+  Licenza specifica indicata: vedere CC0 e disclaimer del catalogo
+Figma: assets/services/figma.svg
+  Fonte: https://www.figma.com/using-the-figma-brand/
+  Linee guida: https://www.figma.com/using-the-figma-brand/
+  Licenza specifica indicata: vedere CC0 e disclaimer del catalogo
+Proton: assets/services/proton.svg
+  Fonte: https://proton.me/media/kit
+  Linee guida: non indicate nel catalogo
+  Licenza specifica indicata: vedere CC0 e disclaimer del catalogo
+Bitwarden: assets/services/bitwarden.svg
+  Fonte: https://bitwarden.com/brand
+  Linee guida: https://bitwarden.com/brand
+  Licenza specifica indicata: vedere CC0 e disclaimer del catalogo
+1Password: assets/services/1password.svg
+  Fonte: https://1password.com/press
+  Linee guida: https://1password.com/press
+  Licenza specifica indicata: vedere CC0 e disclaimer del catalogo
+WordPress: assets/services/wordpress.svg
+  Fonte: https://wordpress.org/about/logos
+  Linee guida: https://wordpressfoundation.org/trademark-policy
+  Licenza specifica indicata: vedere CC0 e disclaimer del catalogo
+Shopify: assets/services/shopify.svg
+  Fonte: https://www.shopify.com/brand-assets
+  Linee guida: https://www.shopify.com/brand-assets
+  Licenza specifica indicata: vedere CC0 e disclaimer del catalogo
+Cloudflare: assets/services/cloudflare.svg
+  Fonte: https://www.cloudflare.com/logo/
+  Linee guida: https://www.cloudflare.com/trademark/
+  Licenza specifica indicata: vedere CC0 e disclaimer del catalogo
+DigitalOcean: assets/services/digitalocean.svg
+  Fonte: https://www.digitalocean.com/press/
+  Linee guida: https://www.digitalocean.com/press/
+  Licenza specifica indicata: vedere CC0 e disclaimer del catalogo
+Vercel: assets/services/vercel.svg
+  Fonte: https://vercel.com/geist/brands
+  Linee guida: https://vercel.com/geist/brands
+  Licenza specifica indicata: vedere CC0 e disclaimer del catalogo
+Netlify: assets/services/netlify.svg
+  Fonte: https://www.netlify.com/about/#brand-assets
+  Linee guida: https://www.netlify.com/about/#brand-assets
+  Licenza specifica indicata: vedere CC0 e disclaimer del catalogo
+Atlassian: assets/services/atlassian.svg
+  Fonte: https://atlassian.design/resources/logo-library
+  Linee guida: https://atlassian.design/foundations/logos
+  Licenza specifica indicata: vedere CC0 e disclaimer del catalogo
+Duolingo: assets/services/duolingo.svg
+  Fonte: https://design.duolingo.com
+  Linee guida: https://design.duolingo.com
+  Licenza specifica indicata: vedere CC0 e disclaimer del catalogo
+Wikipedia: assets/services/wikipedia.svg
+  Fonte: https://commons.wikimedia.org/wiki/File:Wikipedia-logo-v2.svg
+  Linee guida: non indicate nel catalogo
+  Licenza specifica indicata: vedere CC0 e disclaimer del catalogo
