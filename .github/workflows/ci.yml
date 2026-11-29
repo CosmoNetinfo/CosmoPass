@@ -1,5 +1,6 @@
 name: CI
 on:
+  workflow_dispatch:
   push:
     branches: [main]
   pull_request:
@@ -31,3 +32,53 @@ jobs:
       - name: Test Electron su Windows (incluso scrypt)
         if: runner.os == 'Windows'
         run: npm run test:desktop
+      - name: Schermate reali Windows
+        if: runner.os == 'Windows'
+        uses: actions/upload-artifact@v4
+        with:
+          name: schermate-cosmopass
+          path: docs/screenshots/*.png
+          retention-days: 14
+  packages:
+    name: Pacchetto ${{ matrix.platform }}
+    needs: test
+    if: github.event_name != 'pull_request'
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: windows-latest
+            platform: Windows
+            script: build-win
+          - os: macos-latest
+            platform: macOS
+            script: build-mac
+          - os: ubuntu-latest
+            platform: Linux
+            script: build-linux
+    env:
+      CSC_IDENTITY_AUTO_DISCOVERY: 'false'
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+      - run: npm ci
+      - name: Crea pacchetto e metadati senza pubblicazione
+        run: npm run ${{ matrix.script }}
+      - name: Verifica pacchetti e metadati dell’updater
+        run: node tools/check-build.cjs ${{ matrix.platform }}
+      - uses: actions/upload-artifact@v4
+        with:
+          name: CosmoPass-${{ matrix.platform }}-${{ github.sha }}
+          path: |
+            dist/*.exe
+            dist/*.dmg
+            dist/*.zip
+            dist/*.AppImage
+            dist/*.yml
+            dist/*.blockmap
+          if-no-files-found: error
+          retention-days: 14

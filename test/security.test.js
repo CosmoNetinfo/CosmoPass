@@ -2,7 +2,7 @@
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs'), os = require('node:os'), path = require('node:path');
-const { VaultStore, atomicWrite, validate, errorMessage } = require('../lib/vault-store');
+const { VaultStore, atomicWrite, validate, errorMessage, DB, LEGACY_DB } = require('../lib/vault-store');
 const cipher = require('../lib/crypto');
 const { importCSV } = require('../lib/csv');
 const { generate } = require('../lib/generator');
@@ -44,7 +44,7 @@ test('migrazione fallita mantiene originale v1 e blocca salvataggio', async t =>
 });
 test('v2: password errata, contenuto, tag e intestazione alterati vengono rifiutati', async t => {
   const dir = folder(t), store = new VaultStore(); t.after(() => store.lock());
-  await store.create(dir, 'password-finta-123', 'password-finta-123'); const file = path.join(dir, 'vaultkey.vk'), text = fs.readFileSync(file, 'utf8'); store.lock();
+  await store.create(dir, 'password-finta-123', 'password-finta-123'); const file = path.join(dir, DB), text = fs.readFileSync(file, 'utf8'); store.lock();
   await assert.rejects(store.open(dir, 'sbagliata'), /AUTH/);
   for (const property of ['data', 'tag', 'salt', 'iv']) { const json = JSON.parse(text); json[property] = (json[property][0] === 'A' ? 'B' : 'A') + json[property].slice(1); fs.writeFileSync(file, JSON.stringify(json)); await assert.rejects(store.open(dir, 'password-finta-123'), /AUTH/); }
   const json = JSON.parse(text); json.kdf.N = 262144; fs.writeFileSync(file, JSON.stringify(json)); await assert.rejects(store.open(dir, 'password-finta-123'), /AUTH/);
@@ -59,7 +59,7 @@ test('no sovrascrittura, conferma nuova password, backup con data solo con parol
 test('salvataggio conserva createdAt e .bak; errore non modifica stato o file', async t => {
   const dir = folder(t), store = new VaultStore(); t.after(() => store.lock()); await store.create(dir, 'password-finta-123', 'password-finta-123');
   let vault = store.vault; vault.entries.push({ id: '1', name: 'Prova', password: 'abc', createdAt: '2020-01-01' }); store.save(vault);
-  const file = path.join(dir, 'vaultkey.vk'), before = fs.readFileSync(file); vault = store.vault; vault.entries[0].name = 'Aggiornata'; delete vault.entries[0].createdAt; store.save(vault);
+  const file = path.join(dir, DB), before = fs.readFileSync(file); vault = store.vault; vault.entries[0].name = 'Aggiornata'; delete vault.entries[0].createdAt; store.save(vault);
   assert.equal(store.vault.entries[0].createdAt, '2020-01-01'); assert.deepEqual(fs.readFileSync(`${file}.bak`), before);
   const saved = store.vault, bytes = fs.readFileSync(file); fs.unlinkSync(`${file}.bak`); fs.mkdirSync(`${file}.bak`); vault = store.vault; vault.entries[0].password = 'non salvata';
   assert.throws(() => store.save(vault)); assert.deepEqual(store.vault, saved); assert.deepEqual(fs.readFileSync(file), bytes); assert.ok(!fs.readdirSync(dir).some(x => x.endsWith('.tmp')));

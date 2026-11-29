@@ -4,58 +4,75 @@
   <meta charset="utf-8">
   <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self'; connect-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'; frame-src 'none'">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>VaultKey</title>
+  <title>CosmoPass</title>
+  <script src="theme.js"></script>
   <link rel="stylesheet" href="styles.css">
 </head>
 <body>
-  <header><div class="brand"><img src="assets/icon.png" alt="" width="32" height="32"><strong>VaultKey</strong><span class="version">1.1.0</span></div><span id="status">Nessun vault aperto</span><button id="btn-lock" hidden>Blocca</button></header>
-  <main id="screen-lock">
-    <section class="lock-card">
-      <img class="lock-logo" src="assets/icon.png" alt="Logo VaultKey" width="72" height="72">
-      <h1>VaultKey</h1>
-      <p>Password manager cifrato su USB</p>
-      <label for="usb-select">Posizione del vault</label><select id="usb-select"><option value="">Scegli una cartella con Sfoglia</option></select>
-      <div class="row"><button id="btn-select-folder">Sfoglia</button><button id="btn-refresh-usb">Cerca USB</button></div>
-      <form id="unlock-form">
-        <label for="master-pwd">Master password</label><input id="master-pwd" type="password" autocomplete="off" required>
-        <button id="btn-open-vault" class="primary" type="submit">Apri vault</button>
-      </form>
-      <div class="row"><button id="btn-create-vault">Crea vault</button></div>
-      <p id="lock-error" class="error" role="alert"></p>
-      <small>Nessun account. Nessuna sincronizzazione cloud.</small>
-    </section>
-    <footer>Un progetto <a href="https://www.cosmonet.info/" id="branding">CosmoNet.info</a></footer>
+  <header class="app-header">
+    <div class="brand"><img class="logo-on-light" src="assets/logo.svg" alt="" width="32" height="32"><img class="logo-on-dark" src="assets/logo-light.svg" alt="" width="32" height="32"><strong>CosmoPass</strong><span class="version">1.2.0</span></div>
+    <span id="status" class="status">Il tuo archivio, offline.</span>
+    <div class="header-actions">
+      <button id="btn-generate" class="vault-action" data-icon="spark" title="Genera una password">Genera</button>
+      <button id="btn-import" class="vault-action" data-icon="download" title="Importa password da CSV">Importa CSV</button>
+      <button id="theme-toggle" class="icon-button" aria-label="Cambia tema" title="Cambia tema"></button>
+      <button id="btn-updates" class="icon-button" aria-label="Aggiornamenti" title="Aggiornamenti" data-icon="refresh"></button>
+      <button id="theme-system" class="icon-button" data-icon="monitor" aria-label="Segui il tema del sistema" title="Segui il tema del sistema" hidden></button>
+      <button id="btn-lock" data-icon="lock" hidden>Blocca</button>
+    </div>
+  </header>
+  <main id="screen-lock" class="lock-screen">
+    <div class="lock-layout">
+      <section class="lock-card" aria-labelledby="lock-title">
+        <span class="eyebrow">Un posto sicuro per i tuoi accessi</span>
+        <h1 id="lock-title">Apri il tuo archivio</h1>
+        <p class="lock-intro">Le tue password, con te.<br>Nessun account, nessun cloud.</p>
+        <label for="usb-select">Posizione dell’archivio</label>
+        <select id="usb-select"><option value="">Scegli una cartella con Sfoglia</option></select>
+        <div class="row location-actions"><button id="btn-select-folder" data-icon="folder">Sfoglia</button><button id="btn-refresh-usb" data-icon="refresh">Aggiorna unità</button></div>
+        <form id="unlock-form">
+          <label for="master-pwd">Master password</label><input id="master-pwd" type="password" autocomplete="off" placeholder="La chiave del tuo archivio" required>
+          <button id="btn-open-vault" class="primary" type="submit" data-icon="unlock">Apri archivio</button>
+        </form>
+        <button id="btn-create-vault" class="create-button">Crea un nuovo archivio</button>
+        <div id="lock-alert" class="notice"><img src="assets/mascotte.png" alt="" width="48" height="60"><p id="lock-error" class="error" role="alert"></p></div>
+      </section>
+      <div class="mascot-scene" aria-hidden="true"><span class="orbit orbit-one"></span><span class="orbit orbit-two"></span><span class="star star-one" data-icon="star"></span><span class="star star-two" data-icon="star"></span><span class="star star-three" data-icon="star"></span><img src="assets/mascotte.png" alt="" width="260" height="325"></div>
+    </div>
+    <footer>Un progetto <a href="https://www.cosmonet.info/" id="branding">Cosmonet</a><span>Archivio locale cifrato</span></footer>
   </main>
   <main id="workspace" hidden>
-    <aside class="sidebar">
-      <label for="search-box">Cerca nel vault</label><input id="search-box" type="search" placeholder="Nome, utente o URL">
-      <nav id="categories" aria-label="Categorie"></nav>
-      <div class="sidebar-actions"><button id="btn-generate">Genera</button><button id="btn-import">Importa CSV</button></div>
-      <small>Archivio locale cifrato</small>
+    <aside class="sidebar" aria-label="Ricerca e categorie">
+      <label for="search-box">Cerca nell’archivio</label><div class="search-field"><span data-icon="search"></span><input id="search-box" type="search" placeholder="Cerca…" aria-keyshortcuts="Control+f Meta+f"></div>
+      <h2 class="sidebar-label">Categorie</h2><nav id="categories" aria-label="Categorie"></nav>
+      <div class="sidebar-footer"><span class="offline-dot"></span><span>Solo su questo archivio</span></div>
+    </aside>
     <section class="list-panel" aria-label="Elenco voci">
-      <div class="panel-heading"><h2>Le tue voci <span id="entry-count">0</span></h2><button id="btn-new-entry" class="primary" aria-label="Nuova voce">Nuova</button></div>
+      <div class="panel-heading"><div><h2>Le tue password</h2><span id="entry-count" class="secondary">0</span><span class="secondary"> voci</span></div><button id="btn-new-entry" class="primary" data-icon="plus" aria-label="Nuova voce" aria-keyshortcuts="Control+n Meta+n">Nuova</button></div>
       <div id="entries-list"></div>
     </section>
-    </aside>
     <section class="detail-panel" aria-label="Dettaglio voce">
-      <div id="empty-detail" class="empty"><img src="assets/icon.png" alt="" width="64" height="64"><h2>Vault aperto</h2><p>Seleziona una voce oppure aggiungine una nuova.</p></div>
+      <div id="empty-detail" class="empty-detail">
+        <div class="empty-mascot" aria-hidden="true"><span class="orbit"></span><span class="star" data-icon="star"></span><img src="assets/mascotte.png" alt="" width="134" height="168"></div>
+        <h2 id="empty-title">Il tuo archivio è pronto</h2><p id="empty-message">Aggiungi la prima password.<br>La ritroverai qui quando ti serve.</p><button id="btn-empty-new" class="primary" data-icon="plus">Nuova voce</button>
+      </div>
       <form id="detail-form" hidden>
-        <div class="panel-heading"><h2 id="detail-title">Nuova voce</h2><button id="btn-discard" type="button">Annulla</button></div>
+        <div class="panel-heading"><div class="detail-heading"><span id="detail-avatar" class="avatar" aria-hidden="true"></span><div><h2 id="detail-title">Nuova voce</h2><span id="detail-subtitle" class="secondary">Credenziale</span></div></div><button id="btn-discard" type="button" aria-label="Chiudi dettaglio" title="Chiudi dettaglio" data-icon="close" class="icon-button"></button></div>
         <div class="detail-body">
-          <label for="entry-name">Nome</label><input id="entry-name" required maxlength="1000" autocomplete="off">
-          <label for="entry-username">Username / email</label><div class="input-row"><input id="entry-username" autocomplete="off"><button id="copy-user" type="button" aria-label="Copia username">Copia</button></div>
-          <label for="entry-password">Password</label><div class="input-row"><input id="entry-password" type="password" autocomplete="off"><button id="toggle-password" type="button" aria-label="Mostra o nascondi password">Mostra</button><button id="copy-password" type="button" aria-label="Copia password">Copia</button></div>
-          <meter id="strength-meter" class="strength-meter" min="0" max="4" value="0"></meter><span id="strength-label" class="secondary"></span>
-          <label for="entry-url">URL</label><div class="input-row"><input id="entry-url" type="text" placeholder="https://example.com"><button id="open-url" type="button" aria-label="Apri sito">Apri</button></div>
-          <div class="two-columns"><div><label for="entry-cat">Categoria</label><select id="entry-cat"><option value="web">Web</option><option value="app">App</option><option value="bank">Banca</option><option value="other">Altro</option></select></div></div>
-          <label for="entry-notes">Note</label><textarea id="entry-notes" rows="3"></textarea>
+          <label for="entry-name">Nome</label><input id="entry-name" required maxlength="1000" autocomplete="off" placeholder="Nome del sito o dell’app">
+          <label for="entry-username">Username / email</label><div class="input-row"><input id="entry-username" autocomplete="off"><button id="copy-user" type="button" aria-label="Copia username" title="Copia username" data-icon="copy" class="icon-button"></button></div>
+          <label for="entry-password">Password</label><div class="input-row"><input id="entry-password" type="password" autocomplete="off"><button id="toggle-password" type="button" aria-label="Mostra password" title="Mostra password" data-icon="eye" class="icon-button"></button><button id="copy-password" type="button" aria-label="Copia password" title="Copia password" data-icon="copy" class="icon-button"></button></div>
+          <div class="password-strength"><meter id="strength-meter" class="strength-meter" min="0" max="4" value="0" aria-label="Forza stimata della password"></meter><span id="strength-label" class="secondary"></span></div>
+          <label for="entry-url">URL o riferimento dell’app</label><div class="input-row"><input id="entry-url" type="text" placeholder="https://example.com"><button id="open-url" type="button" aria-label="Apri sito nel browser" title="Apri sito nel browser" data-icon="external" class="icon-button"></button></div>
+          <label for="entry-cat">Categoria</label><select id="entry-cat"><option value="web">Web</option><option value="app">App</option><option value="bank">Banca</option><option value="other">Altro</option></select>
+          <label for="entry-notes">Note</label><textarea id="entry-notes" rows="3" placeholder="Un promemoria, se ti serve"></textarea>
           <small id="entry-dates"></small>
-          <div class="row detail-actions"><button class="primary" type="submit" id="btn-save-entry">Salva</button><button type="button" class="danger" id="btn-delete-entry">Elimina</button></div>
         </div>
+        <div class="detail-actions"><button type="button" class="danger" id="btn-delete-entry" data-icon="trash">Elimina</button><button class="primary" type="submit" id="btn-save-entry" data-icon="save" aria-keyshortcuts="Control+s Meta+s">Salva</button></div>
       </form>
     </section>
   </main>
-  <dialog id="dialog"><form id="dialog-form"><div class="panel-heading"><h2 id="dialog-title"></h2><button type="button" id="dialog-close" aria-label="Chiudi">Chiudi</button></div><div id="dialog-body"></div><div class="row dialog-actions"><button type="button" id="dialog-cancel">Annulla</button><button type="submit" id="dialog-ok" class="primary">Conferma</button></div></form></dialog>
+  <dialog id="dialog"><form id="dialog-form"><div class="panel-heading"><h2 id="dialog-title"></h2><button type="button" id="dialog-close" aria-label="Chiudi dialogo" data-icon="close" class="icon-button"></button></div><div id="dialog-body"></div><div class="row dialog-actions"><button type="button" id="dialog-cancel">Annulla</button><button type="submit" id="dialog-ok" class="primary">Conferma</button></div></form></dialog>
   <div id="toast-container" role="status" aria-live="polite"></div>
   <script src="renderer.js"></script>
 </body>

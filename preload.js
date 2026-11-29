@@ -8,4 +8,10 @@ contextBridge.exposeInMainWorld('vaultAPI', {
   openExternal: url => ipcRenderer.invoke('open-external', url), lock: () => ipcRenderer.send('lock'), activity: () => ipcRenderer.send('activity'),
   onLock: callback => ipcRenderer.on('locked', () => callback()),
   onClipboardError: callback => ipcRenderer.on('clipboard-error', () => callback()),
+  onRequestClose: callback => ipcRenderer.on('request-close', () => callback()),
+  closeWindow: () => ipcRenderer.send('close-window'),
+  platform: process.platform,
+  updateStatus: () => ipcRenderer.invoke('update-status'),
+  checkUpdates: () => ipcRenderer.invoke('check-updates'),
+  onUpdateStatus: callback => ipcRenderer.on('update-status', (_event, update) => callback(update)),
 });

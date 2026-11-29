@@ -1,6 +1,6 @@
-# 🛡️ VaultKey v1.0.0 - Official Release
+# 🛡️ CosmoPass v1.0.0 - Official Release
 
-Siamo lieti di annunciare il primo rilascio ufficiale di **VaultKey**, il gestore di password ultra-sicuro progettato per una privacy totale e portabilità su chiavetta USB.
+Siamo lieti di annunciare il primo rilascio ufficiale di **CosmoPass**, il gestore di password ultra-sicuro progettato per una privacy totale e portabilità su chiavetta USB.
 
 ## ✨ Cosa c'è di nuovo?
 
@@ -26,7 +26,7 @@ Siamo lieti di annunciare il primo rilascio ufficiale di **VaultKey**, il gestor
 
 ## ⚙️ Come Installare
 
-1. **Scarica il file**: Preleva `VaultKey.Setup.1.0.0.exe` (Windows) o `vaultkey-1.0.0.AppImage` (Linux) qui sotto negli Assets.
+1. **Scarica il file**: Preleva `CosmoPass.Setup.1.0.0.exe` (Windows) o `cosmopass-1.0.0.AppImage` (Linux) qui sotto negli Assets.
 2. **Esegui**: 
    - Su Windows: Doppio clic sull'installer.
    - Su Linux: Rendi eseguibile l'AppImage (`chmod +x`) e avvialo.

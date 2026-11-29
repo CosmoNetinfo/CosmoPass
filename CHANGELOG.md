@@ -1,11 +1,21 @@
 # Changelog
 
-Tutte le modifiche rilevanti a VaultKey sono documentate in questo file.
+Tutte le modifiche rilevanti a CosmoPass sono documentate in questo file.
 
 Il formato segue [Keep a Changelog](https://keepachangelog.com/it/1.0.0/),
 e il progetto adotta il [Semantic Versioning](https://semver.org/lang/it/).
 
 ---
+
+## 1.2.0 — Capsula e rinomina CosmoPass (sorgente, nessuna Release)
+
+- Realizzazione della proposta Capsula scelta da Daniele, temi chiaro/scuro che seguono il sistema e scelta locale memorizzata.
+- Nuovo logo alieno/lucchetto, mascotte originale, icone funzionali SVG locali, tre pannelli affiancati e avatar derivati dal nome.
+- Indicatore forza testuale, generatore sempre accessibile, dialoghi e avvisi sulle modifiche non salvate, scorciatoie e layout minimo 800×600.
+- Nome, appId, configurazione installer e repository aggiornati a CosmoPass. Nuovi file cosmopass.vk; vecchi nomi conservati, entrambi selezionabili nella stessa cartella.
+- Codice MIT; mascotte, loghi e marchio Cosmonet riservati e separati dalla licenza del codice.
+- Su richiesta aggiuntiva: build GitHub Actions Windows/macOS/Linux come artifact, metadati updater e gestione degli aggiornamenti/offline. macOS non firmato usa installazione manuale.
+- README, guida e sicurezza aggiornati. Nessun tag o Release creato; funzioni rimanenti della fase 3 rimandate.
 
 ## 1.1.0 — Fase 1 (sorgente, nessuna Release)
 

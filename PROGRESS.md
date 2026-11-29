@@ -1,4 +1,4 @@
-# VaultKey - Stato del Progetto
+# CosmoPass - Stato del Progetto
 
 Questo documento riassume i progressi fatti, le funzionalità implementate e le idee per lo sviluppo futuro.
 
@@ -10,7 +10,7 @@ Questo documento riassume i progressi fatti, le funzionalità implementate e le 
 - **Supporto USB**: Rilevamento automatico delle unità USB ed opzione per selezione manuale delle cartelle.
 
 - **Professional Redesign**: Sostituite tutte le emoji con icone SVG enterprise e layout a griglia.
-- **Branding Ufficiale**: Integrazione dell'icona ufficiale di VaultKey in alta risoluzione in tutta l'app.
+- **Branding Ufficiale**: Integrazione dell'icona ufficiale di CosmoPass in alta risoluzione in tutta l'app.
 - **Micro-interazioni**: Animazioni fluide e bagliori neon per un'esperienza "Cyber-Tech" premium.
 
 ### 📥 Importazione & Gestione
@@ -19,7 +19,7 @@ Questo documento riassume i progressi fatti, le funzionalità implementate e le 
 - **Generatore Password**: Generatore integrato sicuro con parametri personalizzabili.
 
 ### 🚀 Distribuzione & Git
-- **GitHub**: Repository inizializzata e sincronizzata su `https://github.com/CosmoNetinfo/VaultKey`.
+- **GitHub**: Repository inizializzata e sincronizzata su `https://github.com/CosmoNetinfo/CosmoPass`.
 - **Packaging Windows**: Configurazione di `electron-builder` e generazione di installer `.exe` pronti per l'uso.
 
 ---

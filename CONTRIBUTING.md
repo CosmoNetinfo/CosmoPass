@@ -1,6 +1,6 @@
-# 🤝 Come contribuire a VaultKey
+# 🤝 Come contribuire a CosmoPass
 
-Grazie per il tuo interesse nel migliorare VaultKey! Ogni contributo è benvenuto.
+Grazie per il tuo interesse nel migliorare CosmoPass! Ogni contributo è benvenuto.
 
 ## 📋 Indice
 
@@ -47,8 +47,8 @@ Questo progetto adotta un codice di condotta basato sul rispetto reciproco. Si p
 
 ```bash
 # Fork del repo su GitHub, poi:
-git clone https://github.com/TUO_USERNAME/vaultkey.git
-cd vaultkey
+git clone https://github.com/TUO_USERNAME/cosmopass.git
+cd cosmopass
 npm install
 npm start
 ```
@@ -110,4 +110,4 @@ Invia una email privata o usa le [GitHub Security Advisories](../../security/adv
 - Passi per riprodurla
 - Eventuale proposta di fix
 
-Risponderemo entro 48 ore. Grazie per aiutarci a mantenere VaultKey sicuro.
+Risponderemo entro 48 ore. Grazie per aiutarci a mantenere CosmoPass sicuro.

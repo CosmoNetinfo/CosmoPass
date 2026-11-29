@@ -1,18 +1,30 @@
 'use strict';
 const assert = require('node:assert/strict');
 const fs = require('node:fs'), path = require('node:path'), os = require('node:os');
-const { dialog, clipboard, powerMonitor } = require('electron');
+const { dialog, clipboard, powerMonitor, nativeTheme } = require('electron');
 exports.run = async ({ app, window, store, describe, lock, clearClipboard, timers }) => {
   const timeout = setTimeout(() => { console.error('Timeout verifica desktop'); app.exit(1); }, 60000);
-  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'vaultkey-desktop-'));
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'cosmopass-desktop-'));
+  const screenshotDir = path.join(__dirname, '../docs/screenshots'); fs.mkdirSync(screenshotDir, { recursive: true });
   const errors = [], dialogs = [], oldDialog = dialog.showOpenDialog;
   window.webContents.on('console-message', event => { if (event.level === 'error') errors.push(event.message); });
   const js = source => window.webContents.executeJavaScript(source, true);
   const pause = ms => new Promise(resolve => setTimeout(resolve, ms));
   const wait = async condition => { for (let n = 0; n < 120; n++) { if (await js(condition)) return; await pause(100); } throw new Error(`Attesa scaduta: ${condition}`); };
+  const snapshot = async name => { await pause(200); fs.writeFileSync(path.join(screenshotDir, `${name}.png`), (await window.webContents.capturePage()).toPNG()); };
+  const key = (keyCode, modifiers = ['control']) => { window.focus(); window.webContents.focus(); window.webContents.sendInputEvent({ type: 'keyDown', keyCode, modifiers }); window.webContents.sendInputEvent({ type: 'keyUp', keyCode, modifiers }); };
+  let previousTheme;
   dialog.showOpenDialog = async () => { const file = dialogs.shift(); assert.ok(file, 'Dialogo non previsto'); return { canceled: false, filePaths: [file] }; };
   try {
     await pause(1800);
+    previousTheme = await js(`localStorage.getItem('cosmopass-theme')`);
+    await js(`cosmoTheme.setPreference('system')`); nativeTheme.themeSource = 'dark'; await wait(`document.documentElement.dataset.theme === 'dark'`);
+    nativeTheme.themeSource = 'light'; await wait(`document.documentElement.dataset.theme === 'light'`);
+    await js(`$('theme-toggle').click()`); assert.equal(await js(`localStorage.getItem('cosmopass-theme')`), 'dark');
+    await new Promise(resolve => { window.webContents.once('did-finish-load', resolve); window.webContents.reload(); });
+    await pause(200); assert.equal(await js(`document.documentElement.dataset.theme`), 'dark');
+    nativeTheme.themeSource = 'light'; assert.equal(await js(`document.documentElement.dataset.theme`), 'dark');
+    await js(`$('theme-system').click()`); await wait(`document.documentElement.dataset.theme === 'light'`);
     assert.equal(await js(`typeof api.readFile`), 'undefined'); assert.equal(await js(`typeof api.totp`), 'undefined');
     assert.equal(window.webContents.getLastWebPreferences().sandbox, true);
     const empty = path.join(root, 'vuoto'); fs.mkdirSync(empty); dialogs.push(empty);
@@ -70,8 +82,55 @@ exports.run = async ({ app, window, store, describe, lock, clearClipboard, timer
     powerMonitor.emit('lock-screen'); await wait(`state.vault === null`);
     const created = await js(`api.createVault({choice:${JSON.stringify(browse.choice.id)},masterPassword:'nuova-password-finta',confirmation:'nuova-password-finta'})`); assert.ok(created.success, created.error); lock();
     const denied = await js(`api.createVault({choice:${JSON.stringify(browse.choice.id)},masterPassword:'nuova-password-finta',confirmation:'nuova-password-finta'})`); assert.equal(denied.code, 'EXISTS');
+    assert.ok(fs.existsSync(path.join(empty, 'cosmopass.vk'))); assert.equal(fs.existsSync(path.join(empty, 'vaultkey.vk')), false);
+    // Scorciatoie e conferme sulle modifiche non salvate.
+    const activeNew = await js(`api.openVault({choice:${JSON.stringify(browse.choice.id)},masterPassword:'nuova-password-finta'})`); assert.ok(activeNew.success, activeNew.error);
+    await js(`enter(${JSON.stringify(activeNew.vault)})`);
+    key('F'); await wait(`document.activeElement.id === 'search-box'`);
+    key('N'); await wait(`!$('detail-form').hidden && state.current === null`);
+    await js(`$('entry-name').value='Voce di prova'; $('entry-url').value='android://esempio'; $('entry-password').value=''`);
+    key('S'); await wait(`state.vault.entries.some(e=>e.name==='Voce di prova') && !state.dirty`);
+    await js(`$('entry-notes').value='Bozza non salvata'; $('entry-notes').dispatchEvent(new Event('input',{bubbles:true})); $('btn-new-entry').click()`);
+    await wait(`$('dialog').open`); await js(`$('dialog-cancel').click()`); assert.equal(await js(`$('entry-notes').value`), 'Bozza non salvata');
+    window.close(); await wait(`$('dialog').open`); await js(`$('dialog-cancel').click()`); assert.equal(window.isDestroyed(), false);
+    assert.equal(await js(`state.dirty`), true);
+    key('Escape', []);
+    await wait(`$('dialog').open`); await js(`$('dialog-ok').click()`); await wait(`$('detail-form').hidden`);
+    await js(`$('btn-generate').click()`); await wait(`$('gen-output')?.textContent.length === 20`); assert.equal(await js(`$('dialog-ok').hidden`), true); await js(`$('dialog-cancel').click()`);
+    key('L'); await wait(`state.vault === null`);
+    console.log('Desktop: temi di sistema/manuali e persistenza, scorciatoie, conferme e nomi archivio verificati');
+    // Schermate reali: solo dati finti e nessuna rete applicativa.
+    window.setContentSize(1180, 700);
+    await js(`$('usb-select').selectedOptions[0].textContent='Chiavetta di esempio · archivio precedente'`);
+    for (const [theme, suffix] of [['light','chiaro'], ['dark','scuro']]) {
+      await js(`cosmoTheme.setPreference('${theme}')`); await snapshot(`blocco-${suffix}`);
+    }
+    const visual = path.join(root, 'schermate'); fs.mkdirSync(visual); const visualChoice = describe(visual);
+    const demo = await js(`api.createVault({choice:${JSON.stringify(visualChoice.id)},masterPassword:'dimostrazione-finta-123',confirmation:'dimostrazione-finta-123'})`); assert.ok(demo.success, demo.error);
+    await js(`enter(${JSON.stringify(demo.vault)})`);
+    for (const [theme, suffix] of [['light','chiaro'], ['dark','scuro']]) { await js(`cosmoTheme.setPreference('${theme}')`); await snapshot(`vuoto-${suffix}`); }
+    const demoVault = store.vault; demoVault.entries = [
+      { id:'posta', name:'Posta personale', username:'anna@example.com', password:'Password-Finta!2026#', url:'https://example.com', notes:'Un account di esempio, senza dati reali.', category:'web', createdAt:'2026-11-29T10:00:00.000Z', updatedAt:'2026-11-29T10:00:00.000Z' },
+      { id:'banca', name:'Banca di esempio', username:'anna.rossi', password:'Altra-Password!Finta', url:'https://example.org', notes:'Dati inventati.', category:'bank', createdAt:'2026-11-29T10:00:00.000Z' },
+      { id:'archivio', name:'Archivio documenti', username:'anna@example.com', password:'Documenti-Finti#123', url:'android://com.example.documents', notes:'Applicazione dimostrativa.', category:'app', createdAt:'2026-11-29T10:00:00.000Z' }
+    ];
+    const savedDemo = await js(`api.saveVault(${JSON.stringify(demoVault)})`); assert.ok(savedDemo.success, savedDemo.error); await js(`enter(${JSON.stringify(savedDemo.vault)})`);
+    for (const [theme, suffix] of [['light','chiaro'], ['dark','scuro']]) {
+      await js(`cosmoTheme.setPreference('${theme}'); resetDetail(); render()`); await snapshot(`lista-${suffix}`);
+      await js(`selectEntry(state.vault.entries[0])`); await snapshot(`dettaglio-${suffix}`);
+      assert.equal(await js(`document.querySelectorAll('#entries-list img,#detail-form img').length`), 0);
+      assert.equal(await js(`getComputedStyle($('btn-generate')).display !== 'none'`), true);
+      await js(`$('btn-generate').click()`); await wait(`$('gen-output')?.textContent.length === 20`); assert.equal(await js(`$('dialog-ok').hidden`), false);
+      await snapshot(`generatore-${suffix}`); await js(`$('dialog-cancel').click()`);
+      window.setContentSize(800,600); await pause(150); await snapshot(`800x600-${suffix}`);
+      assert.equal(await js(`document.documentElement.scrollWidth <= innerWidth`), true);
+      assert.equal(await js(`['.sidebar','.list-panel','.detail-panel'].every(s=>{const r=document.querySelector(s).getBoundingClientRect();return r.width>0&&r.left>=0&&r.right<=innerWidth;})`), true);
+      assert.equal(await js(`$('btn-save-entry').getBoundingClientRect().bottom <= innerHeight`), true);
+      window.setContentSize(1180,700);
+    }
+    lock();
     assert.deepEqual(errors, []);
     console.log('Desktop superato: scrypt, v1/v2, IPC, XSS, CSV, rollback, no overwrite, pulizia DOM/appunti, sospensione, blocco schermo e timer fissi 300/30s (callback invocate nella prova).');
-  } finally { clearTimeout(timeout); dialog.showOpenDialog = oldDialog; lock(); window.destroy(); fs.rmSync(root, { recursive: true, force: true }); }
+  } finally { clearTimeout(timeout); dialog.showOpenDialog = oldDialog; lock(); if (!window.isDestroyed()) { await js(`cosmoTheme.setPreference(${JSON.stringify(previousTheme || 'system')})`); window.destroy(); } nativeTheme.themeSource='system'; fs.rmSync(root, { recursive: true, force: true }); }
   app.quit();
 };

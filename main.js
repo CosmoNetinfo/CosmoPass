@@ -2,13 +2,15 @@
 const { app, BrowserWindow, ipcMain, dialog, shell, session, powerMonitor, clipboard } = require('electron');
 const path = require('node:path'), fs = require('node:fs'), os = require('node:os');
 const { randomUUID } = require('node:crypto');
-const { VaultStore, errorMessage, DB } = require('./lib/vault-store');
+const { VaultStore, errorMessage, resolveArchive, DB, LEGACY_DB } = require('./lib/vault-store');
 const { importCSV } = require('./lib/csv');
 const { generate } = require('./lib/generator');
+const { createUpdateController } = require('./lib/updater');
+let updateController;
 const store = new VaultStore(), choices = new Map();
 let window, inactivity, clipboardTimer, copied = null, busy = false;
-let clipboardWork = Promise.resolve(), quitCleaned = false;
-const smoke = !app.isPackaged && process.argv.includes('--vaultkey-smoke');
+let clipboardWork = Promise.resolve(), quitCleaned = false, closeApproved = false;
+const smoke = !app.isPackaged && process.argv.includes('--cosmopass-smoke');
 if (smoke) app.disableHardwareAcceleration();
 function clipboardTask(task) {
   const work = clipboardWork.then(task);
@@ -26,9 +28,14 @@ function clearClipboard() {
 }
 function lock() { clearTimeout(inactivity); store.lock(); clearClipboard(); if (window && !window.isDestroyed()) window.webContents.send('locked'); }
 function activity() { clearTimeout(inactivity); if (store.session) inactivity = setTimeout(lock, 300 * 1000); }
-function describe(folder) {
-  const id = randomUUID(); choices.set(id, folder);
-  return { id, label: path.basename(folder) || folder.slice(0, 2), hasVault: fs.existsSync(path.join(folder, DB)) };
+function describe(folder, archive) {
+  const filename = resolveArchive(folder, archive), id = randomUUID(); choices.set(id, { folder, filename });
+  const label = path.basename(folder) || folder.slice(0, 2);
+  return { id, label: `${label}${filename === LEGACY_DB ? ' · archivio precedente' : ''}`, hasVault: fs.existsSync(path.join(folder, filename)) };
+}
+function describeChoices(folder) {
+  const filenames = [DB, LEGACY_DB].filter(name => fs.existsSync(path.join(folder, name)));
+  return (filenames.length ? filenames : [DB]).map(name => describe(folder, name));
 }
 async function drives() {
   const platform = process.platform;
@@ -79,16 +86,16 @@ function handler(name, callback, { unlocked = false, serial = true } = {}) {
 }
 function folderFor(id) { const folder = choices.get(id); if (!folder) throw new Error('Seleziona una cartella.'); return folder; }
 async function directory(title) { const result = await dialog.showOpenDialog(window, { title, properties: ['openDirectory', 'createDirectory'] }); return result.canceled ? null : result.filePaths[0]; }
-handler('scan-usb', async () => { choices.clear(); const folders = await drives(); return { choices: [...new Set(folders)].map(describe) }; });
-handler('select-folder', async () => { const folder = await directory('Seleziona la cartella del vault'); return { choice: folder ? describe(folder) : null }; });
+handler('scan-usb', async () => { choices.clear(); const folders = await drives(); return { choices: [...new Set(folders)].flatMap(describeChoices) }; });
+handler('select-folder', async () => { const folder = await directory('Seleziona la cartella dell’archivio'); const options = folder ? describeChoices(folder) : []; return { choice: options[0] || null, choices: options }; });
 handler('create-vault', async ({ choice, masterPassword, confirmation, overwrite }) => {
-  const folder = folderFor(choice);
+  const { folder } = folderFor(choice);
   try { const vault = await store.create(folder, masterPassword, confirmation, overwrite); activity(); return { vault }; }
   catch (error) { return { success: false, ...errorMessage(error, folder) }; }
 });
 handler('open-vault', async ({ choice, masterPassword }) => {
-  const folder = folderFor(choice);
-  try { const result = await store.open(folder, masterPassword); activity(); return result; }
+  const { folder, filename } = folderFor(choice);
+  try { const result = await store.open(folder, masterPassword, filename); activity(); return result; }
   catch (error) { return { success: false, ...errorMessage(error, folder) }; }
 });
 handler('save-vault', vault => { const saved = store.save(vault); activity(); return { vault: saved }; }, { unlocked: true });
@@ -119,14 +126,18 @@ handler('copy', async ({ text }) => {
   return {};
 }, { unlocked: true, serial: false });
 handler('open-external', async url => { const parsed = new URL(url); if (!['http:', 'https:'].includes(parsed.protocol)) throw new Error('Sono ammessi solo URL http e https.'); await shell.openExternal(parsed.href); return {}; }, { serial: false });
+handler('update-status', () => ({ update: updateController.getState() }), { serial: false });
+handler('check-updates', async () => ({ update: await updateController.check() }), { serial: false });
 ipcMain.on('lock', event => { if (event.sender === window?.webContents) lock(); });
 ipcMain.on('activity', event => { if (event.sender === window?.webContents) activity(); });
+ipcMain.on('close-window', event => { if (event.sender === window?.webContents) { closeApproved = true; app.quit(); } });
 function createWindow() {
-  window = new BrowserWindow({ width: 1240, height: 800, minWidth: 800, minHeight: 600, backgroundColor: '#0C0E1A', icon: path.join(__dirname, 'assets/icon.png'), webPreferences: { preload: path.join(__dirname, 'preload.js'), contextIsolation: true, nodeIntegration: false, sandbox: true }, show: false });
+  closeApproved = false;
+  window = new BrowserWindow({ width: 1240, height: 800, minWidth: 800, minHeight: 600, title: 'CosmoPass', titleBarStyle: process.platform === 'darwin' ? 'hiddenInset' : 'default', backgroundColor: '#102b47', icon: path.join(__dirname, 'assets/icon.png'), webPreferences: { preload: path.join(__dirname, 'preload.js'), contextIsolation: true, nodeIntegration: false, sandbox: true }, show: false });
   window.webContents.on('will-navigate', event => event.preventDefault());
   window.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
   window.webContents.on('will-attach-webview', event => event.preventDefault());
-  window.on('close', lock); window.once('ready-to-show', () => window.show());
+  window.on('close', event => { if (store.session && !closeApproved) { event.preventDefault(); window.webContents.send('request-close'); } else lock(); }); window.once('ready-to-show', () => window.show());
   window.loadFile(path.join(__dirname, 'index.html'));
   if (smoke) window.webContents.once('did-finish-load', () => require('./tools/desktop-smoke.cjs').run({ app, window, store, choices, describe, lock, clearClipboard, timers: () => ({ inactivity, clipboardTimer }) }).catch(error => { console.error(error); app.exit(1); }));
 }
@@ -134,20 +145,19 @@ if (!app.requestSingleInstanceLock()) app.quit();
 else {
   app.on('second-instance', () => { if (window?.isMinimized()) window.restore(); window?.focus(); });
   app.whenReady().then(() => {
-    if (process.platform === 'win32') app.setAppUserModelId('com.vaultkey.app');
+    if (process.platform === 'win32') app.setAppUserModelId('info.cosmonet.cosmopass');
     session.defaultSession.setPermissionRequestHandler((_webContents, _permission, callback) => callback(false));
     session.defaultSession.setPermissionCheckHandler(() => false);
     session.defaultSession.webRequest.onBeforeRequest((details, callback) => callback({ cancel: !details.url.startsWith('file://') && !details.url.startsWith('devtools://') }));
-    powerMonitor.on('suspend', lock); powerMonitor.on('lock-screen', lock); createWindow();
-    if (app.isPackaged && !smoke) {
-      const { autoUpdater } = require('electron-updater');
-      autoUpdater.on('error', () => {});
-      autoUpdater.checkForUpdatesAndNotify().catch(() => {});
-    }
+    powerMonitor.on('suspend', lock); powerMonitor.on('lock-screen', lock);
+    updateController = createUpdateController({ updater: app.isPackaged && !smoke ? require('electron-updater').autoUpdater : null, packaged: app.isPackaged && !smoke, notify: update => { if (window && !window.isDestroyed()) window.webContents.send('update-status', update); } });
+    createWindow(); updateController.start();
   }).catch(error => { console.error(error); app.exit(1); });
   app.on('before-quit', event => {
     if (quitCleaned) return;
-    event.preventDefault(); lock();
+    event.preventDefault();
+    if (store.session && !closeApproved && window && !window.isDestroyed()) { window.webContents.send('request-close'); return; }
+    lock();
     clipboardWork.then(() => { quitCleaned = true; app.quit(); });
   });
   app.on('window-all-closed', () => { if (process.platform !== 'darwin') app.quit(); });

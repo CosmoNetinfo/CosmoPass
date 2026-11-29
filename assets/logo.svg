@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" role="img" aria-label="Logo CosmoPass">
+  <path d="M42 40V28a22 22 0 0 1 44 0v12" fill="none" stroke="#0D316A" stroke-width="10" stroke-linecap="round"/>
+  <path d="M28 56 16 34m84 22 12-22" fill="none" stroke="#14BCD8" stroke-width="8" stroke-linecap="round"/>
+  <circle cx="16" cy="30" r="8" fill="#14BCD8"/><circle cx="112" cy="30" r="8" fill="#14BCD8"/>
+  <path d="M64 42c31 0 50 13 50 34 0 25-23 46-50 46S14 101 14 76c0-21 19-34 50-34Z" fill="#079DBD"/>
+  <path d="M30 69c16 1 25 10 26 25-17-1-26-10-26-25Zm68 0c-16 1-25 10-26 25 17-1 26-10 26-25Z" fill="#FFF"/>
+</svg>

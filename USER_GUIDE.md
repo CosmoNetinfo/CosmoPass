@@ -1,69 +1,45 @@
-# 📖 Guida all'uso di VaultKey
+# Guida a CosmoPass 1.2.0
 
-Benvenuto in **VaultKey**, il tuo password manager personale e sicuro progettato per vivere sulla tua chiavetta USB. Questa guida ti accompagnerà nei primi passi per mettere in sicurezza i tuoi dati.
+## Aprire o creare un archivio
 
----
+Scegli la posizione con **Sfoglia** oppure dall’elenco delle unità. Gli archivi vecchi `vaultkey.vk` si aprono con la loro password; se sono v1 serve anche il corrispondente `vaultkey.salt`. Non vengono rinominati. Se esiste anche `cosmopass.vk`, la scelta “archivio precedente” apre il vecchio file.
 
-## 🚀 Primi Passi
+**Crea un nuovo archivio** usa `cosmopass.vk`. Richiede una master password di almeno 12 caratteri, ripetuta due volte. Il minimo non si applica all’apertura degli archivi vecchi. Se nella cartella è già presente un archivio, la creazione viene rifiutata salvo digitare `SOVRASCRIVI`: prima vengono salvate copie con data, e i file con nome precedente restano presenti.
 
-### 1. Installazione
+Non esiste recupero della master password. Scrivila e custodiscila al sicuro.
 
-1.  **Scarica l'App**: Vai alla sezione [Releases](https://github.com/CosmoNetinfo/VaultKey/releases) del progetto su GitHub.
-2.  **Scarica l'Installer**: Scarica il file più recente, solitamente denominato `VaultKey Setup 1.0.0.exe`.
-3.  **Avvia l'Installazione**: Doppio clic sul file scaricato per avviare l'installer.
-4.  **Completamento**: Una volta terminata la procedura, troverai l'icona "scudo" di VaultKey sul tuo Desktop o nel menu Start di Windows.
+## Voci, ricerca e generatore
 
-### 2. Preparazione USB
-Inserisci una chiavetta USB nel computer. VaultKey è progettato per salvare i tuoi dati crittografati direttamente sull'unità rimovibile, così potrai portarli sempre con te.
+Sidebar, lista e dettaglio rimangono affiancati; a 800×600 il dettaglio può scorrere, mentre i pulsanti di salvataggio restano accessibili. **Nuova** crea una voce; **Salva** applica le modifiche. I campi non vengono salvati finché non confermi. Prima di cambiare voce o chiudere l’app compare un avviso se ci sono modifiche non salvate.
 
----
+La password può essere vuota. Il campo URL ammette anche `google.com`, riferimenti `android://` o testo libero; **Apri** avvia il browser soltanto per indirizzi completi http/https. Le voci usano iniziale e colore derivati dal nome; nessuna icona di servizio viene scaricata.
 
-## 🔐 Configurazione Iniziale
+**Genera** è sempre disponibile ad archivio aperto. Scegli lunghezza e gruppi, poi premi **Rigenera** o **Copia**. **Usa questa** appare soltanto quando è aperto il modulo di modifica di una voce; dopo averla usata devi salvare. La forza della password è una stima indicativa, mostrata anche come testo.
 
-### Creazione del tuo primo Vault
-Se è la prima volta che usi la chiavetta con VaultKey:
-1. Avvia l'applicazione.
-2. Nella schermata di blocco, seleziona la tua **chiavetta USB** dalla lista (se non appare, clicca su 🔄 Aggiorna).
-3. Scegli una **Master Password** forte (minimo 8 caratteri).
-    - *⚠️ Attenzione: Se dimentichi questa password, i tuoi dati saranno irrecuperabili. Non viene salvata da nessuna parte.*
-4. Clicca su **✨ Crea Nuovo Vault**.
+Scorciatoie: Ctrl/Cmd+N nuova, F ricerca, S salva, L blocca; Esc chiude il dialogo o il dettaglio con avviso sulle modifiche.
 
----
+## Importare da Chrome
 
-## 📂 Uso Quotidiano
+Esporta le password in CSV e premi **Importa CSV**. I campi quotati, le virgole, i doppi apici e le note multilinea vengono letti senza togliere spazi dalle password. Si importano le righe ben formate con password non vuota, conservando anche URL vuoti o non http/https. Un duplicato ha URL, username e password identici.
 
-### Importare Password da Google Chrome
-Se hai le tue password salvate in Chrome, puoi importarle facilmente:
-1. In Google Chrome: Gestione Password → Impostazioni → **Esporta password...**
-2. Salva il file `.csv` sul tuo computer.
-3. In **VaultKey**: Apri il tuo vault.
-4. Clicca sul pulsante **📥 Importa** in basso a sinistra.
-5. Seleziona il file CSV appena salvato.
-6. VaultKey analizzerà il file e aggiungerà le password mancanti al tuo vault.
+Il riepilogo mostra importate, duplicate e scartate. **Elimina il CSV in chiaro dopo l’importazione**, comprese le eventuali copie nel cestino o in cartelle sincronizzate.
 
-> [!TIP]
-> VaultKey rileva automaticamente i duplicati (stesso sito e stesso nome utente) e li salta per evitare caos nel tuo database.
+## Temi e blocco
 
-### Gestire le Password
-- **Aggiunta**: Clicca su **+ Nuova** in basso a sinistra o nel centro della schermata per aggiungere una nuova credenziale.
-- **Ricerca**: Usa la barra di ricerca in alto a sinistra per trovare istantaneamente un sito o un utente.
-- **Copia**: Nella vista dettaglio, clicca sull'icona della cartella 📋 accanto alla password per copiarla negli appunti.
-- **Generatore**: Clicca sull'icona del fulmine ⚡ per generare una password sicura in modo casuale.
+Il tema iniziale segue Windows o il sistema operativo in uso. Il pulsante sole/luna sceglie chiaro/scuro e ricorda la scelta sul computer. Il pulsante monitor ripristina la modalità di sistema.
 
-### Bloccare il Vault
-Quando hai finito, clicca su **🔒 Blocca** in basso a sinistra per chiudere il vault e pulire la memoria del computer.
+**Blocca** o Ctrl/Cmd+L azzera la chiave attiva e svuota campi, ricerca, generatore e notifiche. Il blocco avviene anche dopo 5 minuti senza attività e su sospensione/blocco schermo: le modifiche non salvate si perdono. Gli appunti vengono puliti dopo 30 secondi e alla chiusura solo se contengono ancora quanto copiato dall’app. Un gestore di cronologia appunti può conservare copie proprie.
 
----
+## Backup e migrazione
 
-## 🛡️ Consigli per la Sicurezza
+Conserva una copia separata dell’archivio su un altro supporto. Per un v1 copia insieme `vaultkey.vk` e `vaultkey.salt`; per il v2 basta il file `.vk`. Il salvataggio automatico mantiene la versione precedente in `.bak`. Queste copie nella stessa unità non proteggono dal guasto o dalla perdita della chiavetta.
 
-1. **Master Password**: Usa una frase complessa che ricordi facilmente ma difficile da indovinare (es: *IlMioGattoBeveCaffèInCucina!*).
-2. **Backup**: Anche se i dati sono sulla USB, è buona norma avere una copia della chiavetta in un luogo sicuro. Basta copiare i file `vaultkey.vk` e `vaultkey.salt` su un'altra unità.
-3. **Esci sempre**: Ricordati di bloccare il vault prima di estrarre la chiavetta USB.
+Al primo sblocco di un v1 l’app crea le copie `.v1.bak` di vault e salt, poi scrive e rilegge il v2 nello stesso `vaultkey.vk`. Se la migrazione fallisce, il v1 resta disponibile e il salvataggio è disabilitato finché non risolvi l’errore e riapri. Non eliminare gli originali e le copie prima di aver verificato il contenuto.
 
----
+## Aggiornamenti e pacchetti di prova
 
-## 🛠️ Risoluzione Problemi
+Il pulsante **Aggiornamenti** mostra lo stato e consente un controllo manuale. Nell’installer Windows e nell’AppImage Linux l’app controlla anche all’avvio e ogni quattro ore; scarica una nuova versione stabile e la installa alla chiusura. Prima salva le modifiche. Senza rete l’archivio continua a funzionare.
 
-- **USB non rilevata**: Assicurati che la chiavetta sia montata correttamente dal sistema operativo. Prova a cliccare su 🔄 Aggiorna nella schermata di blocco.
-- **Errore password**: VaultKey usa crittografia militare (AES-256-GCM). Anche una singola lettera sbagliata impedirà la decrittazione del file.
+Su macOS i pacchetti non firmati richiedono installazione manuale. I pacchetti di prova si scaricano dagli artifact di [Actions](https://github.com/CosmoNetinfo/CosmoPass/actions/workflows/ci.yml); gli aggiornamenti automatici leggono solo le [Releases autorizzate](https://github.com/CosmoNetinfo/CosmoPass/releases). Non vengono pubblicate nuove Release durante questa fase.
+
+I pacchetti sono privi di certificato: Windows può mostrare “app non riconosciuta”. macOS e Linux desktop non sono stati provati su macchine reali.

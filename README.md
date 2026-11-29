@@ -1,156 +1,99 @@
-# 🔐 VaultKey
+<p align="center"><img src="assets/logo.svg" width="88" alt="Logo CosmoPass"></p>
 
-<img width="1132" height="784" alt="VaultKey Screenshot" src="https://github.com/user-attachments/assets/933cd883-6e52-4a84-a360-21c1455a4c66" />
+# CosmoPass
 
+Le tue password in un archivio cifrato locale, sulla chiavetta USB o sul computer.
 
-[![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
-[![Electron](https://img.shields.io/badge/Electron-28-47848F?logo=electron)](https://www.electronjs.org/)
-[![Platform](https://img.shields.io/badge/Platform-Windows%20%7C%20macOS%20%7C%20Linux-lightgrey)](https://github.com/CosmoNetinfo/VaultKey/releases)
-[![Security: AES-256-GCM](https://img.shields.io/badge/Security-AES--256--GCM-green)](#-sicurezza)
+[![CI](https://github.com/CosmoNetinfo/CosmoPass/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/CosmoNetinfo/CosmoPass/actions/workflows/ci.yml)
+[![Codice MIT](https://img.shields.io/badge/codice-MIT-087FA3)](LICENSE)
+[![Electron](https://img.shields.io/badge/Electron-45-47848F)](https://www.electronjs.org/)
 
-> Password manager **cross-platform** che salva le tue password crittografate direttamente su una **chiavetta USB**. Nessun cloud. Nessun server. Solo tu e il tuo USB.
+CosmoPass è il nuovo nome di VaultKey. La versione 1.2.0 realizza la proposta **Capsula**, scelta da Daniele: temi chiaro e scuro, colori Cosmonet, mascotte originale e lista con dettaglio affiancato.
 
----
+## L’interfaccia
 
-## ✨ Funzionalità
+| Chiaro | Scuro |
+| --- | --- |
+| ![Schermata di blocco chiara](docs/screenshots/blocco-chiaro.png) | ![Schermata di blocco scura](docs/screenshots/blocco-scuro.png) |
+| ![Dettaglio chiaro](docs/screenshots/dettaglio-chiaro.png) | ![Dettaglio scuro](docs/screenshots/dettaglio-scuro.png) |
+| ![Generatore chiaro](docs/screenshots/generatore-chiaro.png) | ![Generatore scuro](docs/screenshots/generatore-scuro.png) |
 
-- 🔐 **Cifratura AES-256-GCM** — standard militare con autenticazione integrata
-- 🔑 **PBKDF2-SHA512** — 310.000 iterazioni per resistere al brute-force
-- 💾 **Dati sul tuo USB** — nessun cloud, nessun server, controllo totale
-- ⚡ **Generatore password sicuro** — usa il CSPRNG del sistema operativo
--  **Indicatore forza password** — feedback visivo in tempo reale
-- 🏷️ **Categorie** — Web, App, Banca, Altro
-- 🔍 **Ricerca istantanea** — filtra il vault mentre digiti
-- 📋 **Copia con un clic** — password negli appunti in un secondo
-- 🔒 **Blocco vault** — chiude e pulisce la memoria in un clic
+Schermate acquisite dall’app con dati inventati. Altre immagini in [docs/screenshots](docs/screenshots), compreso il layout a 800×600. La mascotte appare nel blocco, negli stati vuoti e negli avvisi; le voci usano iniziali colorate.
 
-## Rilascio Aggiornamenti (Auto-Update)
+## Pacchetti di prova e download
 
-Per rilasciare una nuova versione:
-1. Incrementa la `version` in `package.json`.
-2. Esegui `npm run build-win`.
-3. Crea una nuova Release su GitHub e carica:
-   - L'installer `.exe` prodotto in `dist/`.
-   - Il file `latest.yml` prodotto in `dist/` (indispensabile per notificare l'aggiornamento alle app installate).
+Apri [GitHub Actions](https://github.com/CosmoNetinfo/CosmoPass/actions/workflows/ci.yml), scegli una esecuzione verde di `main` e scarica gli **artifact** in fondo alla pagina. Può essere necessario accedere a GitHub. Gli artifact vengono conservati per 14 giorni.
 
----
+| Sistema | Pacchetto prodotto da Actions | Verifica desktop |
+| --- | --- | --- |
+| Windows x64 | Installer NSIS `.exe`, metadati e blockmap | Prove automatiche dentro Electron |
+| macOS Intel e Apple Silicon | `.dmg` e `.zip`, metadati | Non testato su un Mac reale |
+| Linux x64 | `.AppImage` e metadati | Non testato su Linux desktop reale |
 
-## 🖥️ Piattaforme supportate
+Il workflow esegue i test e l’audit prima delle build. Crea i pacchetti come artifact, senza pubblicarli agli utenti. **Nessun tag o Release viene creato automaticamente.** La pubblicazione resta subordinata alle due settimane di prova di Daniele e al suo via libera. Le versioni eventualmente già pubblicate si trovano soltanto nelle [Releases](https://github.com/CosmoNetinfo/CosmoPass/releases); il numero di versione nel sorgente non attesta che un pacchetto sia già disponibile lì.
 
-| Sistema Operativo | Versione minima | Stato |
-|-------------------|-----------------|-------|
-| Windows | 10 / 11 | ✅ Supportato |
-| macOS | 11 Big Sur+ | ✅ Supportato |
-| Linux | Ubuntu 20.04+ (e derivate) | ✅ Supportato |
+Non è configurato un certificato di firma. Windows può mostrare l’avviso **“app non riconosciuta”**; i pacchetti macOS non sono firmati né notarizzati. Una build riuscita su CI non equivale a una prova completa di installazione su quel sistema.
 
----
+La versione portable e le altre funzioni della fase 3 restano rimandate.
 
-## 🚀 Installazione
+## Uso rapido
 
-### Prerequisiti
-- [Node.js](https://nodejs.org) 18 o superiore
+1. Premi **Sfoglia** e scegli la cartella dell’archivio oppure seleziona un’unità dalla lista.
+2. Apri l’archivio esistente con la sua password, oppure scegli **Crea un nuovo archivio**: nuova master password di almeno 12 caratteri, digitata due volte.
+3. Premi **Nuova** e salva la voce. Username, password, riferimenti ad app e note restano nell’archivio cifrato.
+4. Usa **Genera** per una password casuale, **Importa CSV** per Chrome e **Blocca** quando hai finito.
 
-### Avvio in modalità sviluppo
-```bash
-git clone https://github.com/CosmoNetinfo/VaultKey.git
-cd VaultKey
-npm install
+Il tema segue il sistema operativo. Il pulsante sole/luna permette di scegliere chiaro o scuro e memorizza la preferenza; l’icona monitor ripristina il tema del sistema.
+
+Scorciatoie Ctrl/Cmd+N nuova voce, F ricerca, S salva, L blocca. Esc chiude il dialogo o il dettaglio. L’app avvisa prima di abbandonare modifiche non salvate; il blocco automatico prevale e le elimina. Leggi [USER_GUIDE.md](USER_GUIDE.md).
+
+## Compatibilità con VaultKey
+
+I **nuovi** archivi si chiamano `cosmopass.vk` e usano il formato v2 a file unico. Gli archivi esistenti `vaultkey.vk` e l’eventuale `vaultkey.salt` **non vengono rinominati**. Se una cartella contiene entrambi i tipi di archivio, puoi scegliere quello attuale o quello indicato come “archivio precedente”. I salvataggi mantengono il nome dell’archivio aperto.
+
+Al primo sblocco di un v1, CosmoPass conserva `vaultkey.vk.v1.bak` e `vaultkey.salt.v1.bak`, migra il contenuto nello stesso `vaultkey.vk` e lo rilegge per verificare la cifratura. Se la migrazione fallisce, il v1 resta disponibile e le modifiche vengono bloccate. Voci con password vuota, campi mancanti o null vengono conservate e normalizzate.
+
+Ogni salvataggio conserva la versione precedente in `.bak`. La sovrascrittura richiede `SOVRASCRIVI` e prima crea copie con data; creare un nuovo `cosmopass.vk` non rinomina né elimina un vecchio `vaultkey.vk`. Conserva copie separate del tuo archivio prima di aggiornare o rimuovere la chiavetta.
+
+## Aggiornamenti automatici
+
+L’app installata controlla GitHub all’avvio e ogni quattro ore. Puoi usare il pulsante **Aggiornamenti** per un controllo manuale. Scarica soltanto versioni stabili più nuove; un errore di rete lascia l’app utilizzabile offline.
+
+- **Windows NSIS:** download automatico, installazione alla successiva chiusura dell’app; salva le modifiche prima di chiudere.
+- **Linux AppImage:** stesso comportamento quando l’app è avviata come AppImage e il file può essere aggiornato.
+- **macOS senza firma Apple:** controllo della versione e installazione manuale. L’auto-update nativo richiede un’app firmata, come indicato dalla [documentazione Electron](https://github.com/electron/electron/blob/main/docs/api/auto-updater.md).
+- **Sviluppo:** nessun controllo di rete. Gli artifact di Actions servono alle prove e non alimentano l’auto-update: questo legge le future Releases autorizzate e i relativi `latest*.yml`.
+
+La catena di configurazione e i casi offline sono coperti da test. L’installazione completa di un aggiornamento da una nuova Release non è stata provata: in questo intervento non vengono pubblicate Releases.
+
+## Sicurezza
+
+AES-256-GCM con intestazione autenticata (AAD), salt casuale da 32 byte e scrypt N=131072, r=8, p=1, chiave da 32 byte. I v1 PBKDF2 restano leggibili. Chiave e percorso dell’archivio rimangono nel processo principale Electron; sandbox, CSP locale e DOM senza interpolazioni HTML proteggono il renderer.
+
+Blocco fisso dopo **5 minuti** di inattività e su sospensione/blocco schermo. Gli appunti vengono puliti dopo **30 secondi** e alla chiusura, soltanto se contengono ancora il testo copiato dall’app. L’unica rete applicativa prevista è il controllo/scaricamento aggiornamenti; l’apertura volontaria di un sito avvia il browser di sistema.
+
+**Limiti:** un keylogger o un PC compromesso può leggere ciò che digiti o visualizzi. Una master password dimenticata non è recuperabile: scrivila e custodiscila in un posto sicuro. Non è stato eseguito un audit indipendente. La stima di forza non garantisce la sicurezza; JavaScript, il sistema operativo e i gestori degli appunti possono conservare copie dei segreti. Vedi [SECURITY.md](SECURITY.md).
+
+## Sviluppo e build
+
+Richiede Node >=22.12 (CI: Node 24), npm e una sessione grafica per le prove Electron.
+
+```sh
+git clone https://github.com/CosmoNetinfo/CosmoPass.git
+cd CosmoPass
+npm ci
+npm test
+npm audit --audit-level=high
 npm start
+npm run test:desktop
 ```
 
-### Installer pronti all'uso
-- 🪟 [**Windows Setup (.exe)**](dist/VaultKey%20Setup%201.0.0.exe)
-- 🐧 [**Linux AppImage (.AppImage)**](dist/vaultkey-1.0.0.AppImage)
+`npm run build-win`, `npm run build-mac` e `npm run build-linux` producono pacchetti in `dist/` con `--publish never`. Le build macOS richiedono macOS. Actions usa i runner nativi dei tre sistemi e conserva anche i metadati necessari all’updater.
 
-> [!NOTE]
-> Per **macOS**, la build richiede un computer Apple.
+`lib/` contiene cifratura, archivio, CSV, generatore e controllo aggiornamenti; `test/` verifica i moduli reali e contiene fixture v1 finte; `main.js` e `preload.js` gestiscono Electron; `renderer.js`, `theme.js`, `index.html` e `styles.css` gestiscono l’interfaccia vanilla. `tools/` contiene le verifiche desktop e dei pacchetti. TOTP, backup automatico sul PC e cronologia password non fanno parte della versione 1.2.0.
 
----
+## Licenza e marchio
 
-## 🎯 Come si usa
+Il **codice è MIT**: [LICENSE](LICENSE). **Mascotte, logo e marchio Cosmonet sono riservati ed esclusi dalla MIT**, comprese le loro riproduzioni nelle bozze e negli screenshot. Le icone funzionali originali restano MIT. Dettagli in [assets/LICENSE-ASSETS.md](assets/LICENSE-ASSETS.md).
 
-1. **Inserisci la chiavetta USB** nel computer
-2. **Avvia VaultKey** — le unità disponibili vengono rilevate automaticamente
-3. **Prima volta**: seleziona l'USB → scegli una master password forte → "Crea Nuovo Vault"
-4. **Volte successive**: seleziona il vault → inserisci la master password → "Apri Vault"
-5. **Aggiungi, modifica, cerca** le tue password — ogni modifica viene salvata cifrata sull'USB
-
-> 💡 Puoi anche usare "Sfoglia" per salvare il vault in qualsiasi cartella, non solo su USB.
-
----
-
-## 🔒 Sicurezza
-
-### Architettura crittografica
-
-| Componente | Dettaglio |
-|------------|-----------|
-| **Algoritmo** | AES-256-GCM (authenticated encryption) |
-| **Derivazione chiave** | PBKDF2-SHA512 |
-| **Iterazioni PBKDF2** | 310.000 (consigliato NIST 2024) |
-| **Salt** | 256-bit casuale, generato alla creazione |
-| **IV** | 96-bit casuale, rigenerato ad ogni salvataggio |
-| **Auth Tag** | 128-bit GCM — rileva qualsiasi manomissione |
-| **Libreria crypto** | Modulo `crypto` nativo Node.js (nessuna dipendenza esterna) |
-
-### File salvati sul USB
-
-```
-chiavetta/
-├── vaultkey.vk     ← Database cifrato (AES-256-GCM)
-└── vaultkey.salt   ← Salt PBKDF2 (non è segreto, per design)
-```
-
-### Garanzie di sicurezza
-- ✅ La **master password non viene mai salvata** su disco
-- ✅ La **chiave AES non viene mai scritta** in nessun file
-- ✅ **IV univoco** ad ogni salvataggio — stesso contenuto, output sempre diverso
-- ✅ **Auth Tag GCM** — qualsiasi manomissione del file viene rilevata e rifiutata
-
-Per maggiori dettagli, vedi [SECURITY.md](SECURITY.md).
-
----
-
-## 📁 Struttura del progetto
-
-```
-vaultkey/
-├── main.js                  ← Processo principale Electron (crypto, IPC, USB)
-├── preload.js               ← Bridge sicuro renderer ↔ main (context isolation)
-├── index.html               ← Interfaccia utente (HTML + CSS)
-├── renderer.js              ← Logica UI (vanilla JS)
-├── package.json             ← Dipendenze e script di build
-├── .gitignore
-├── LICENSE
-├── README.md
-├── CHANGELOG.md
-├── CONTRIBUTING.md
-├── SECURITY.md
-└── .github/
-    ├── workflows/
-    │   └── ci.yml           ← CI: audit sicurezza + build check multi-OS
-    ├── ISSUE_TEMPLATE/
-    │   ├── bug_report.md
-    │   └── feature_request.md
-    └── pull_request_template.md
-```
-
----
-
-## 🤝 Contribuire
-
-Le contribuzioni sono benvenute! Leggi [CONTRIBUTING.md](CONTRIBUTING.md) per le linee guida.
-
-**Vulnerabilità di sicurezza?** Non aprire una Issue pubblica — consulta [SECURITY.md](SECURITY.md).
-
----
-
-## 📄 Licenza
-
-Distribuito sotto licenza **MIT**. Vedi [LICENSE](LICENSE) per i dettagli.
-
----
-
-## ⚠️ Disclaimer
-
-VaultKey è software open-source fornito "così com'è". Gli autori non sono responsabili per perdita di dati. **Tieni sempre un backup della tua chiavetta USB.**
+Un progetto [Cosmonet](https://www.cosmonet.info/).
