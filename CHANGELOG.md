@@ -15,7 +15,7 @@ e il progetto adotta il [Semantic Versioning](https://semver.org/lang/it/).
 - CSV con campi quotati e multilinea, conteggi e conservazione degli spazi nelle password; createdAt conservato.
 - Sandbox Electron, CSP locale, DOM senza interpolazioni HTML e chiave nel main.
 - Blocco a 5 minuti, sospensione/blocco schermo, pulizia condizionale appunti a 30 secondi.
-- Electron 45.5.0, electron-builder 26.18.1 e Node 24 in CI. Rimangono segnalazioni moderate upstream nella catena di build.
+- Electron 45.5.0, electron-builder 26.18.0 (tag npm latest) e Node 24 in CI. Rimangono segnalazioni moderate upstream nella catena di build.
 - TOTP e fasi successive rimandati al controllo e al via di Daniele.
 
 ## [1.0.0] - 2026-02-18
