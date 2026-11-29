@@ -8,7 +8,7 @@ Le tue password in un archivio cifrato locale, sulla chiavetta USB o sul compute
 [![Codice MIT](https://img.shields.io/badge/codice-MIT-087FA3)](LICENSE)
 [![Electron](https://img.shields.io/badge/Electron-45-47848F)](https://www.electronjs.org/)
 
-CosmoPass è il nuovo nome di VaultKey. La versione 1.2.0 realizza la proposta **Capsula**, scelta da Daniele: temi chiaro e scuro, colori Cosmonet, mascotte originale e lista con dettaglio affiancato.
+CosmoPass è il nuovo nome di VaultKey. La versione 1.2.1 di prova include la proposta **Capsula**, scelta da Daniele: temi chiaro e scuro, colori Cosmonet, mascotte originale e lista con dettaglio affiancato, oltre alla portable Windows x64.
 
 ## L’interfaccia
 
@@ -26,15 +26,15 @@ Apri [GitHub Actions](https://github.com/CosmoNetinfo/CosmoPass/actions/workflow
 
 | Sistema | Pacchetto prodotto da Actions | Verifica desktop |
 | --- | --- | --- |
-| Windows x64 | Installer NSIS `.exe`, metadati e blockmap | Prove automatiche dentro Electron |
+| Windows x64 | Portable `.exe`, installer NSIS `.exe`, metadati e blockmap | Electron e avvio del vero EXE portable in CI |
 | macOS Intel e Apple Silicon | `.dmg` e `.zip`, metadati | Non testato su un Mac reale |
 | Linux x64 | `.AppImage` e metadati | Non testato su Linux desktop reale |
 
-Il workflow esegue i test e l’audit prima delle build. Crea i pacchetti come artifact, senza pubblicarli agli utenti. **Nessun tag o Release viene creato automaticamente.** La pubblicazione resta subordinata alle due settimane di prova di Daniele e al suo via libera. Le versioni eventualmente già pubblicate si trovano soltanto nelle [Releases](https://github.com/CosmoNetinfo/CosmoPass/releases); il numero di versione nel sorgente non attesta che un pacchetto sia già disponibile lì.
+Il workflow esegue i test e l’audit prima delle build e crea i pacchetti come artifact. **Nessun tag o Release viene creato automaticamente.** Daniele ha autorizzato una sola eccezione: la [Pre-release Windows 1.2.1 di prova](https://github.com/CosmoNetinfo/CosmoPass/releases/tag/v1.2.1), pubblicabile solo dopo test, audit e CI verdi. Le pubblicazioni successive restano soggette al suo via libera.
 
 Non è configurato un certificato di firma. Windows può mostrare l’avviso **“app non riconosciuta”**; i pacchetti macOS non sono firmati né notarizzati. Una build riuscita su CI non equivale a una prova completa di installazione su quel sistema.
 
-La versione portable e le altre funzioni della fase 3 restano rimandate.
+Per la chiavetta usa **CosmoPass-Portable-1.2.1-x64.exe**: copialo sulla USB e avvialo; propone la propria cartella per l’archivio. Per installare sul PC usa **CosmoPass-Setup-1.2.1-x64.exe**. I nomi dei due file sono distinti. La prova di avvio della portable usa una cartella che simula la chiavetta, non una USB fisica. La guida semplice per questa prova è in [docs/PROVA-1.2.1.md](docs/PROVA-1.2.1.md). Le altre funzioni della fase 3 restano rimandate.
 
 ## Uso rapido
 
@@ -63,6 +63,7 @@ L’app installata controlla GitHub all’avvio e ogni quattro ore. Puoi usare i
 - **Linux AppImage:** stesso comportamento con conferme separate quando l’app è avviata come AppImage e il file può essere aggiornato.
 - **macOS senza firma Apple:** controllo della versione e installazione manuale. L’auto-update nativo richiede un’app firmata, come indicato dalla [documentazione Electron](https://github.com/electron/electron/blob/main/docs/api/auto-updater.md).
 - **Sviluppo:** nessun controllo di rete. Gli artifact di Actions servono alle prove e non alimentano l’auto-update: questo legge le future Releases autorizzate e i relativi `latest*.yml`.
+- **Portable Windows:** controllo aggiornamenti disattivato; le nuove versioni si scaricano manualmente. La Pre-release 1.2.1 non viene proposta dal canale stabile.
 
 La catena di configurazione e i casi offline sono coperti da test. L’installazione completa di un aggiornamento da una nuova Release non è stata provata: in questo intervento non vengono pubblicate Releases.
 
@@ -90,7 +91,7 @@ npm run test:desktop
 
 `npm run build-win`, `npm run build-mac` e `npm run build-linux` producono pacchetti in `dist/` con `--publish never`. Le build macOS richiedono macOS. Actions usa i runner nativi dei tre sistemi e conserva anche i metadati necessari all’updater.
 
-`lib/` contiene cifratura, archivio, CSV, generatore e controllo aggiornamenti; `test/` verifica i moduli reali e contiene fixture v1 finte; `main.js` e `preload.js` gestiscono Electron; `renderer.js`, `theme.js`, `index.html` e `styles.css` gestiscono l’interfaccia vanilla. `tools/` contiene le verifiche desktop e dei pacchetti. TOTP, backup automatico sul PC e cronologia password non fanno parte della versione 1.2.0.
+`lib/` contiene cifratura, archivio, CSV, generatore, servizi, portable e controllo aggiornamenti; `test/` verifica i moduli reali e contiene fixture v1 finte; `main.js` e `preload.js` gestiscono Electron; `renderer.js`, `theme.js`, `index.html` e `styles.css` gestiscono l’interfaccia vanilla. `tools/` contiene le verifiche desktop e dei pacchetti. TOTP, backup automatico sul PC e cronologia password non fanno parte della versione 1.2.1.
 
 ## Licenza e marchio
 

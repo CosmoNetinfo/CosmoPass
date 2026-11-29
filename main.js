@@ -6,6 +6,7 @@ const { VaultStore, errorMessage, resolveArchive, DB, LEGACY_DB, SALT } = requir
 const { importCSV } = require('./lib/csv');
 const { generate } = require('./lib/generator');
 const { createUpdateController } = require('./lib/updater');
+const { portableDirectory } = require('./lib/portable');
 let updateController;
 const store = new VaultStore(), choices = new Map();
 const locations = new Map();
@@ -92,7 +93,7 @@ function handler(name, callback, { unlocked = false, serial = true } = {}) {
 }
 function folderFor(id) { const folder = choices.get(id); if (!folder) throw new Error('Seleziona una cartella.'); return folder; }
 async function directory(title) { const result = await dialog.showOpenDialog(window, { title, properties: ['openDirectory', 'createDirectory'] }); return result.canceled ? null : result.filePaths[0]; }
-handler('scan-usb', async () => { const folders = await drives(); if (selectedChoice) folders.unshift(selectedChoice.folder); const options = [...new Set(folders)].flatMap(describeChoices); const choice = selectedChoice ? options.find(option => option.id === describe(selectedChoice.folder, selectedChoice.filename).id) : options[0]; return { choices: options, choice: choice || null }; });
+handler('scan-usb', async () => { const folders = await drives(), portable = portableDirectory(); if (portable) folders.unshift(portable); if (selectedChoice) folders.unshift(selectedChoice.folder); const options = [...new Set(folders)].flatMap(describeChoices); const choice = selectedChoice ? options.find(option => option.id === describe(selectedChoice.folder, selectedChoice.filename).id) : options[0]; return { choices: options, choice: choice || null }; });
 handler('select-folder', async () => { const folder = await directory('Seleziona la cartella dell’archivio'); const options = folder ? describeChoices(folder) : []; if (options[0]) selectedChoice = choices.get(options[0].id); return { choice: options[0] || null, choices: options }; });
 handler('create-vault', async ({ choice, masterPassword, confirmation, overwrite }) => {
   const { folder } = folderFor(choice);

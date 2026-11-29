@@ -1,6 +1,6 @@
 {
   "name": "cosmopass",
-  "version": "1.2.0",
+  "version": "1.2.1",
   "description": "Password manager locale cifrato per USB e computer",
   "author": "CosmoNetinfo",
   "main": "main.js",
@@ -14,7 +14,8 @@
     "build-mac": "electron-builder --mac --x64 --arm64 --publish never",
     "build-linux": "electron-builder --linux --x64 --publish never",
     "test": "node --test",
-    "test:desktop": "electron . --cosmopass-smoke"
+    "test:desktop": "electron . --cosmopass-smoke",
+    "test:portable": "node tools/portable-smoke.cjs"
   },
   "build": {
     "appId": "info.cosmonet.cosmopass",
@@ -25,7 +26,10 @@
     },
     "asar": true,
     "win": {
-      "target": "nsis",
+      "target": [
+        "nsis",
+        "portable"
+      ],
       "icon": "assets/icon.ico",
       "artifactName": "${productName}-Setup-${version}-${arch}.${ext}"
     },
@@ -68,6 +72,9 @@
       "installerIcon": "assets/icon.ico",
       "uninstallerIcon": "assets/icon.ico",
       "shortcutName": "CosmoPass"
+    },
+    "portable": {
+      "artifactName": "${productName}-Portable-${version}-${arch}.${ext}"
     }
   },
   "dependencies": {

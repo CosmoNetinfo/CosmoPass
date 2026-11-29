@@ -1,4 +1,6 @@
-# Guida a CosmoPass 1.2.0
+# Guida a CosmoPass 1.2.1
+
+Per la prova Windows puoi usare la portable x64 dalla chiavetta, senza installazione: propone la cartella del proprio eseguibile e mantiene gli archivi lì. L’installer è un file distinto. Istruzioni semplici, nomi esatti dei file e limiti delle prove in [PROVA-1.2.1](docs/PROVA-1.2.1.md). L’updater è disattivato nella portable.
 
 ## Aprire o creare un archivio
 

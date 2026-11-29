@@ -7,6 +7,13 @@ e il progetto adotta il [Semantic Versioning](https://semver.org/lang/it/).
 
 ---
 
+## 1.2.1 — prova Windows autorizzata da Daniele
+
+- Include le correzioni 1.2.0: selezione di cosmopass.vk dopo creazione e blocco, 47 servizi e domini ingannevoli, mascotte esclusa dai successi, consensi separati per download e installazione.
+- Aggiunge Windows portable x64 oltre a NSIS, con nomi file distinti e proposta della cartella dell’eseguibile originale.
+- Verifica l’avvio del vero EXE portable in CI con archivi finti nella cartella che simula una chiavetta; controlli di rete disattivati in portable.
+- Prepara una sola Pre-release v1.2.1 con i soli pacchetti Windows e guida italiana; tag e pubblicazione subordinati ai controlli verdi.
+
 ## 1.2.0 — Capsula e rinomina CosmoPass (sorgente, nessuna Release)
 
 Correzioni successive:

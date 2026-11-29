@@ -70,6 +70,9 @@ jobs:
         run: npm run ${{ matrix.script }}
       - name: Verifica pacchetti e metadati dell’updater
         run: node tools/check-build.cjs ${{ matrix.platform }}
+      - name: Verifica avvio portable Windows x64
+        if: runner.os == 'Windows'
+        run: npm run test:portable
       - uses: actions/upload-artifact@v4
         with:
           name: CosmoPass-${{ matrix.platform }}-${{ github.sha }}
@@ -80,5 +83,6 @@ jobs:
             dist/*.AppImage
             dist/*.yml
             dist/*.blockmap
+            dist/portable-smoke.json
           if-no-files-found: error
           retention-days: 14
