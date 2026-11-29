@@ -1,689 +1,140 @@
-// renderer.js - Logica dell'interfaccia utente
-
-// ─── STATO GLOBALE ───────────────────────────────────────────────────────────
-const state = {
-  vaultPath: null,
-  masterPwd: null,
-  vault: null,        // { entries: [], ... }
-  currentEntry: null, // entry selezionata
-  currentCat: 'all',
-  searchQuery: '',
-  editMode: false,    // true = nuova voce o modifica
-  selectedUsb: null,
-  usbDrives: [],      // lista aggiornata delle unità
-};
-
-// ─── UTILITY ─────────────────────────────────────────────────────────────────
-function toast(msg, type = 'info') {
-  const el = document.createElement('div');
-  el.className = `toast ${type}`;
-  el.innerHTML = `<span>${type === 'success' ? '✓' : type === 'error' ? '✕' : 'ℹ'}</span> ${msg}`;
-  document.getElementById('toast-container').appendChild(el);
-  setTimeout(() => el.remove(), 3200);
+'use strict';
+const $ = id => document.getElementById(id), api = window.vaultAPI;
+const state = { vault: null, current: null, category: 'all', dirty: false, epoch: 0, choices: [] };
+let settleDialog, activityAt = 0, working = false;
+function element(tag, text, className) { const el = document.createElement(tag); if (text !== undefined) el.textContent = text; if (className) el.className = className; return el; }
+function icon() { return element('span'); }
+function toast(message, error = false) { const el = element('div', message, `toast${error ? ' error' : ''}`); $('toast-container').replaceChildren(el); setTimeout(() => el.remove(), error ? 16000 : 9000); }
+function check(result) { if (!result.success) throw new Error(result.error); return result; }
+async function action(fn) { try { return await fn(); } catch (error) { toast(error.message, true); } }
+function field(id, label, type = 'text', value = '') { const wrapper = element('div'), l = element('label', label), input = element('input'); l.htmlFor = id; input.id = id; input.type = type; input.value = value; input.autocomplete = 'off'; wrapper.append(l, input); return { wrapper, input }; }
+function closeDialog(value = null) { if ($('dialog').open) $('dialog').close(); const resolve = settleDialog; settleDialog = null; resolve?.(value); $('dialog-body').replaceChildren(); }
+function modal(title, build, submit = 'Conferma') {
+  closeDialog(); $('dialog-title').textContent = title; $('dialog-ok').textContent = submit; $('dialog-ok').hidden = !submit;
+  const body = $('dialog-body'); body.replaceChildren(); build(body); $('dialog').showModal();
+  return new Promise(resolve => { settleDialog = resolve; });
 }
-
-function showScreen(id) {
-  document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
-  document.getElementById(id).classList.add('active');
+$('dialog-form').addEventListener('submit', e => { e.preventDefault(); if ($('gen-output')) { closeDialog($('gen-output').textContent); return; } const values = {}; $('dialog-body').querySelectorAll('input,select').forEach(input => { values[input.id] = input.type === 'checkbox' ? input.checked : input.value; }); closeDialog(values); });
+$('dialog-cancel').onclick = $('dialog-close').onclick = () => closeDialog();
+$('dialog').addEventListener('cancel', e => { e.preventDefault(); closeDialog(); });
+async function discard() { if (!state.dirty) return true; return Boolean(await modal('Modifiche non salvate', body => body.append(element('p', 'Abbandonare le modifiche a questa voce?')), 'Abbandona')); }
+function resetDetail() { state.current = null; state.dirty = false; $('detail-form').reset(); $('entry-password').type = 'password'; $('detail-form').hidden = true; $('empty-detail').hidden = false; $('detail-title').textContent = 'Nuova voce'; $('strength-label').textContent = ''; $('strength-meter').value = 0; $('entry-dates').textContent = ''; }
+function locked() {
+  state.epoch++; state.vault = null; state.category = 'all'; resetDetail(); closeDialog();
+  $('toast-container').replaceChildren(); $('entries-list').replaceChildren(); $('categories').replaceChildren(); $('search-box').value = ''; $('master-pwd').value = ''; $('lock-error').textContent = '';
+  $('workspace').hidden = true; $('screen-lock').hidden = false; $('btn-lock').hidden = true; $('status').textContent = 'Il tuo vault, offline.';
 }
-
-function generateId() {
-  return Date.now().toString(36) + Math.random().toString(36).slice(2);
-}
-
-// Valutazione forza password
-function measureStrength(pwd) {
-  if (!pwd) return { score: 0, color: '#333' };
-  let score = 0;
-  if (pwd.length >= 8) score++;
-  if (pwd.length >= 14) score++;
-  if (pwd.length >= 20) score++;
-  if (/[A-Z]/.test(pwd)) score++;
-  if (/[a-z]/.test(pwd)) score++;
-  if (/[0-9]/.test(pwd)) score++;
-  if (/[^A-Za-z0-9]/.test(pwd)) score++;
-  const pct = Math.min(100, (score / 7) * 100);
-  const color = pct < 30 ? '#ff3f3f' : pct < 60 ? '#ffb03f' : pct < 85 ? '#3fd4ff' : '#3fffb8';
-  return { score: pct, color };
-}
-
-// ─── USB SCAN ────────────────────────────────────────────────────────────────
-async function scanUsb() {
-  const dropdown = document.getElementById('usb-select');
-  dropdown.innerHTML = '<option value="">Scansione in corso...</option>';
-
-  const drives = await window.vaultAPI.scanUsb();
-  state.usbDrives = drives || [];
-  state.selectedUsb = null;
-
-  if (!state.usbDrives || state.usbDrives.length === 0) {
-    dropdown.innerHTML = '<option value="">Nessuna USB - Usa "Sfoglia"</option>';
-    updateLockButtons();
-    return;
+api.onLock(locked); $('btn-lock').onclick = () => { api.lock(); locked(); };
+api.onClipboardError(() => { const message = 'Impossibile accedere agli appunti. Verifica ed elimina manualmente eventuali password copiate.'; if (state.vault) toast(message, true); else $('lock-error').textContent = message; });
+function enter(vault) { state.vault = vault; resetDetail(); $('screen-lock').hidden = true; $('workspace').hidden = false; $('btn-lock').hidden = false; $('status').textContent = 'Vault aperto · salvataggio locale'; render(); }
+function addChoice(choice) { state.choices = state.choices.filter(x => x.id !== choice.id); state.choices.push(choice); const option = element('option', `${choice.label} · ${choice.hasVault ? 'vault presente' : 'nessun vault'}`); option.value = choice.id; $('usb-select').append(option); $('usb-select').value = choice.id; }
+async function scan() { const result = check(await api.scanUsb()); state.choices = []; $('usb-select').replaceChildren(element('option', 'Scegli una cartella con Sfoglia')); $('usb-select').firstChild.value = ''; result.choices.forEach(addChoice); if (result.choices.length) $('usb-select').value = result.choices[0].id; }
+$('btn-refresh-usb').onclick = () => action(scan);
+$('btn-select-folder').onclick = () => action(async () => { const result = check(await api.selectFolder()); if (result.choice) addChoice(result.choice); });
+async function unlock(create = false) {
+  if (working) return;
+  const choice = $('usb-select').value;
+  if (!choice) { $('lock-error').textContent = 'Seleziona una cartella.'; return; }
+  const epoch = state.epoch; let credentials;
+  if (create) {
+    const existing = state.choices.find(x => x.id === choice)?.hasVault;
+    credentials = await modal('Crea un nuovo vault', body => {
+      body.append(element('p', existing ? 'La cartella contiene un vault. Prima della sostituzione verrà creato un backup con data.' : 'Scegli una master password di almeno 12 caratteri. Se la dimentichi non è recuperabile.'));
+      for (const [id, label, type] of [['new-password', 'Nuova master password', 'password'], ['confirmation', 'Ripeti master password', 'password'], ...(existing ? [['overwrite', 'Digita SOVRASCRIVI', 'text']] : [])]) { const f = field(id, label, type); f.input.required = true; if (type === 'password') f.input.minLength = 12; body.append(f.wrapper); }
+    }, 'Crea vault');
+    if (!credentials || epoch !== state.epoch) return;
   }
-
-  dropdown.innerHTML = '';
-  state.usbDrives.forEach((drive, index) => {
-    const opt = document.createElement('option');
-    opt.value = index;
-    opt.textContent = `${drive.hasVault ? '🔒' : '✨'} ${drive.label} (${drive.path})`;
-    dropdown.appendChild(opt);
-  });
-
-  // Gestione selezione
-  dropdown.onchange = () => {
-    const drive = state.usbDrives[dropdown.value];
-    state.selectedUsb = drive;
-    updateLockButtons();
-  };
-
-  // Auto-seleziona la prima se ce n'è solo una o seleziona la prima con vault
-  const withVault = state.usbDrives.findIndex(d => d.hasVault);
-  if (withVault !== -1) {
-    dropdown.value = withVault;
-  } else {
-    dropdown.value = 0;
-  }
-  dropdown.onchange();
-}
-
-function updateLockButtons() {
-  const btnOpen = document.getElementById('btn-open-vault');
-  const btnCreate = document.getElementById('btn-create-vault');
-  if (!state.selectedUsb) {
-    btnOpen.textContent = '🔓 Apri Vault';
-    btnCreate.textContent = '✨ Crea Nuovo Vault';
-  } else if (state.selectedUsb.hasVault) {
-    btnOpen.textContent = `🔓 Apri Vault su ${state.selectedUsb.label}`;
-    btnCreate.textContent = `⚠️ Sovrascrivi vault su ${state.selectedUsb.label}`;
-  } else {
-    btnOpen.textContent = `🔓 Apri da ${state.selectedUsb.label}`;
-    btnCreate.textContent = `✨ Crea Vault su ${state.selectedUsb.label}`;
-  }
-}
-
-// ─── VAULT MANAGEMENT ────────────────────────────────────────────────────────
-async function openVault() {
-  const path = state.selectedUsb?.path;
-  const pwd = document.getElementById('master-pwd').value;
-  const errEl = document.getElementById('lock-error');
-  errEl.style.display = 'none';
-
-  if (!path) { errEl.textContent = 'Seleziona una unità USB.'; errEl.style.display = 'block'; return; }
-  if (!pwd) { errEl.textContent = 'Inserisci la master password.'; errEl.style.display = 'block'; return; }
-
-  const result = await window.vaultAPI.openVault({ usbPath: path, masterPassword: pwd });
-  if (!result.success) {
-    errEl.textContent = result.error;
-    errEl.style.display = 'block';
-    return;
-  }
-
-  state.vaultPath = path;
-  state.masterPwd = pwd;
-  state.vault = result.vault;
-  document.getElementById('master-pwd').value = '';
-
-  enterVault();
-}
-
-async function createVault() {
-  const path = state.selectedUsb?.path;
-  const pwd = document.getElementById('master-pwd').value;
-  const errEl = document.getElementById('lock-error');
-  errEl.style.display = 'none';
-
-  if (!path) { errEl.textContent = 'Seleziona una unità USB.'; errEl.style.display = 'block'; return; }
-  if (!pwd || pwd.length < 8) { errEl.textContent = 'Master password: minimo 8 caratteri.'; errEl.style.display = 'block'; return; }
-
-  const result = await window.vaultAPI.createVault({ usbPath: path, masterPassword: pwd });
-  if (!result.success) {
-    errEl.textContent = result.error;
-    errEl.style.display = 'block';
-    return;
-  }
-
-  state.vaultPath = path;
-  state.masterPwd = pwd;
-  state.vault = { entries: [], createdAt: new Date().toISOString(), version: 1 };
-  document.getElementById('master-pwd').value = '';
-
-  toast('Vault creato con successo!', 'success');
-  enterVault();
-}
-
-async function saveVault() {
-  const result = await window.vaultAPI.saveVault({
-    usbPath: state.vaultPath,
-    masterPassword: state.masterPwd,
-    vault: state.vault,
-  });
-  if (!result.success) {
-    toast('Errore nel salvataggio: ' + result.error, 'error');
-    return false;
-  }
-  return true;
-}
-
-function enterVault() {
-  const dot = document.getElementById('status-dot');
-  const statusText = document.getElementById('status-text');
-  dot.className = 'status-dot open';
-  statusText.textContent = `Vault: ${state.selectedUsb?.label || state.vaultPath}`;
-
-  document.getElementById('btn-new-entry').style.display = 'block';
-  document.getElementById('btn-lock').style.display = 'block';
-
-  renderEntries();
-  showScreen('screen-vault');
-  document.getElementById('btn-import').style.display = 'block';
-}
-
-function lockVault() {
-  state.vaultPath = null;
-  state.masterPwd = null;
-  state.vault = null;
-  state.currentEntry = null;
-  state.selectedUsb = null;
-  state.searchQuery = '';
-
-  document.getElementById('status-dot').className = 'status-dot locked';
-  document.getElementById('status-text').textContent = 'Nessun vault aperto';
-  document.getElementById('btn-new-entry').style.display = 'none';
-  document.getElementById('btn-lock').style.display = 'none';
-  document.getElementById('btn-import').style.display = 'none';
-  document.getElementById('entries-list').innerHTML = '';
-  document.getElementById('search-box').value = '';
-
-  scanUsb();
-  showScreen('screen-lock');
-}
-
-// ─── ENTRIES RENDERING ────────────────────────────────────────────────────────
-function getFilteredEntries() {
-  if (!state.vault) return [];
-  let entries = state.vault.entries;
-  if (state.currentCat !== 'all') {
-    entries = entries.filter(e => e.category === state.currentCat);
-  }
-  if (state.searchQuery) {
-    const q = state.searchQuery.toLowerCase();
-    entries = entries.filter(e =>
-      e.name.toLowerCase().includes(q) ||
-      (e.username || '').toLowerCase().includes(q) ||
-      (e.url || '').toLowerCase().includes(q)
-    );
-  }
-  return entries;
-}
-
-function renderEntries() {
-  if (!state.vault) return;
-
-  const entries = state.vault.entries;
-  const filtered = getFilteredEntries();
-  const list = document.getElementById('entries-list');
-
-  // Aggiorna contatori
-  document.getElementById('count-all').textContent = entries.length;
-  ['web', 'app', 'bank', 'other'].forEach(cat => {
-    document.getElementById(`count-${cat}`).textContent =
-      entries.filter(e => e.category === cat).length;
-  });
-
-  list.innerHTML = '';
-
-  if (filtered.length === 0) {
-    list.innerHTML = `<div style="color:var(--text-dim); font-size:12px; padding:16px; text-align:center;">
-      ${state.searchQuery ? 'Nessun risultato.' : 'Nessuna voce. Crea la prima!'}
-    </div>`;
-    return;
-  }
-
-  const catIcons = { 
-    web: '<svg viewBox="0 0 24 24" width="16" height="16" stroke="currentColor" stroke-width="2" fill="none"><circle cx="12" cy="12" r="10"></circle><line x1="2" y1="12" x2="22" y2="12"></line><path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"></path></svg>', 
-    app: '<svg viewBox="0 0 24 24" width="16" height="16" stroke="currentColor" stroke-width="2" fill="none"><rect x="5" y="2" width="14" height="20" rx="2" ry="2"></rect><line x1="12" y1="18" x2="12.01" y2="18"></line></svg>', 
-    bank: '<svg viewBox="0 0 24 24" width="16" height="16" stroke="currentColor" stroke-width="2" fill="none"><rect x="1" y="4" width="22" height="16" rx="2" ry="2"></rect><line x1="1" y1="10" x2="23" y2="10"></line></svg>', 
-    other: '<svg viewBox="0 0 24 24" width="16" height="16" stroke="currentColor" stroke-width="2" fill="none"><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"></path></svg>'
-  };
-
-  filtered.forEach(entry => {
-    const el = document.createElement('div');
-    el.className = 'entry-item' + (state.currentEntry?.id === entry.id ? ' active' : '');
-    const initial = entry.name.charAt(0).toUpperCase();
-    el.dataset.entryId = entry.id; // Added for robust selection
-    el.dataset.entryId = entry.id; // Added for robust selection
-    el.innerHTML = `
-      <div class="entry-avatar">
-        <img src="assets/icon.png" style="width:24px; height:24px; filter:brightness(1.5);">
-      </div>
-      <div class="entry-info">
-        <div class="entry-name">${entry.name || 'Senza nome'}</div>
-        <div class="entry-user">${entry.username || 'Nessun utente'}</div>
-      </div>
-      <div class="entry-cat-badge">
-        ${catIcons[entry.category] || catIcons.other}
-        <span>${entry.category || 'Generale'}</span>
-      </div>
-    `;
-    el.addEventListener('click', () => selectEntry(entry));
-    list.appendChild(el);
-  });
-}
-
-// ─── ENTRY DETAIL ─────────────────────────────────────────────────────────────
-function selectEntry(entry) {
+  working = true; const buttons = $('screen-lock').querySelectorAll('button,input,select'); buttons.forEach(b => b.disabled = true); $('lock-error').textContent = 'Sblocco in corso…';
+  const payload = create ? { choice, masterPassword: credentials['new-password'], confirmation: credentials.confirmation, overwrite: credentials.overwrite } : { choice, masterPassword: $('master-pwd').value };
+  $('master-pwd').value = ''; credentials = null;
   try {
-    state.currentEntry = entry;
-    state.editMode = false;
-    fillDetailForm(entry);
-    
-    document.querySelectorAll('.entry-item').forEach(el => el.classList.remove('active'));
-    // Match by unique ID instead of name to be more robust
-    document.querySelectorAll('.entry-item').forEach(el => {
-      // Find the item that corresponds to this entry (we could store ID on the element)
-      if (entry.id && el.dataset.entryId === entry.id) el.classList.add('active');
-    });
-
-    showScreen('screen-detail');
-    document.getElementById('detail-title').textContent = (entry.name && entry.name !== 'undefined') ? entry.name : 'Dettagli';
-    document.getElementById('btn-delete-entry').style.display = 'inline-flex';
-  } catch (err) {
-    console.error('Error selecting entry:', err);
-    toast('Impossibile aprire la voce: ' + err.message, 'error');
+    const result = check(await (create ? api.createVault(payload) : api.openVault(payload))); if (epoch !== state.epoch) return;
+    enter(result.vault); $('lock-error').textContent = ''; if (result.warning) toast(result.warning, true); else if (result.migrated) toast('Vault migrato a v2. Le copie originali .v1.bak sono conservate.');
+  } catch (error) { if (epoch === state.epoch) $('lock-error').textContent = error.message; }
+  finally { payload.masterPassword = ''; payload.confirmation = ''; working = false; buttons.forEach(b => b.disabled = false); }
+}
+$('unlock-form').onsubmit = e => { e.preventDefault(); action(() => unlock()); };
+$('btn-create-vault').onclick = () => action(() => unlock(true));
+function strength(password) { return (password.length >= 12 ? 1 : 0) + (password.length >= 20 ? 1 : 0) + (/[a-z]/.test(password) && /[A-Z]/.test(password) ? 1 : 0) + (/\d/.test(password) && /[^a-zA-Z0-9]/.test(password) ? 1 : 0); }
+function updateStrength() { const score = strength($('entry-password').value); $('strength-meter').value = score; $('strength-label').textContent = `Forza stimata: ${['molto debole', 'debole', 'media', 'buona', 'forte'][score]}`; }
+function render() {
+  if (!state.vault) return;
+  const all = state.vault.entries, categories = [['all', 'Tutte'], ['web', 'Web'], ['app', 'App'], ['bank', 'Banca'], ['other', 'Altro']];
+  $('categories').replaceChildren();
+  for (const [id, label] of categories) {
+    const count = all.filter(e => id === 'all' || e.category === id).length;
+    const button = element('button', undefined, `category${state.category === id ? ' active' : ''}`); button.append(icon(id), element('span', label), element('small', String(count))); button.onclick = () => { state.category = id; render(); }; $('categories').append(button);
+  }
+  const query = $('search-box').value.toLowerCase();
+  const entries = all.filter(e => (state.category === 'all' || e.category === state.category) && [e.name, e.username, e.url].some(x => (x || '').toLowerCase().includes(query)));
+  $('entry-count').textContent = all.length; $('entries-list').replaceChildren();
+  if (!entries.length) $('entries-list').append(element('p', query ? 'Nessun risultato.' : 'Nessuna voce. Premi Nuova per iniziare.', 'empty'));
+  for (const entry of entries) {
+    const button = element('button', undefined, `entry-item${state.current?.id === entry.id ? ' active' : ''}`); button.dataset.entryId = entry.id;
+    const info = element('span', undefined, 'entry-text'); info.append(element('strong', entry.name || 'Senza nome'), element('small', entry.username || 'Nessun username'));
+    const avatar = element('img'); avatar.src = 'assets/icon.png'; avatar.alt = ''; avatar.className = 'avatar'; button.append(avatar, info);
+    button.onclick = () => action(() => selectEntry(entry)); $('entries-list').append(button);
   }
 }
-
-function fillDetailForm(entry) {
-  const container = document.getElementById('detail-form');
-  
-  // Professional Icon Definitions
-  const iconCopy = `<svg viewBox="0 0 24 24" width="16" height="16" stroke="currentColor" stroke-width="2.5" fill="none" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"></rect><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"></path></svg>`;
-  const iconEye = `<svg viewBox="0 0 24 24" width="16" height="16" stroke="currentColor" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"></path><circle cx="12" cy="12" r="3"></circle></svg>`;
-  const iconGlobe = `<svg viewBox="0 0 24 24" width="16" height="16" stroke="currentColor" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"></circle><line x1="2" y1="12" x2="22" y2="12"></line><path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"></path></svg>`;
-  const iconZap = `<svg viewBox="0 0 24 24" width="16" height="16" stroke="currentColor" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"></polygon></svg>`;
-
-  container.innerHTML = `
-    <input type="hidden" id="entry-id" value="${entry.id || ''}" />
-    <div class="detail-hero">
-      <div class="entry-avatar">
-        <img src="assets/icon.png" alt="Logo">
-      </div>
-      <h2>${(entry.name && entry.name !== 'undefined') ? entry.name : 'Senza nome'}</h2>
-      <div class="hero-status-row">
-        ${entry.updatedAt ? `<span class="last-update">Aggiornato: ${new Date(entry.updatedAt).toLocaleDateString()}</span>` : ''}
-      </div>
-    </div>
-
-    <div class="detail-grid">
-      <div class="field-item full">
-        <label>Nome Sito / App</label>
-        <div class="input-wrapper">
-          <input type="text" id="entry-name" value="${entry.name || ''}" placeholder="Esempio: Google">
-        </div>
-      </div>
-
-      <div class="field-item">
-        <label>Username / Email</label>
-        <div class="input-actions-wrapper">
-          <input type="text" id="entry-username" value="${entry.username || ''}" placeholder="nome@esempio.com">
-          <button class="action-btn" id="btn-copy-user-detail" title="Copia Username">${iconCopy}</button>
-        </div>
-      </div>
-
-      <div class="field-item">
-        <label>Password</label>
-        <div class="input-actions-wrapper">
-          <input type="password" id="entry-password" value="${entry.password || ''}" placeholder="••••••••">
-          <button class="action-btn" id="btn-gen-detail" title="Genera Nuova">${iconZap}</button>
-          <button class="action-btn" id="btn-toggle-pwd-detail" title="Mostra/Nascondi">${iconEye}</button>
-          <button class="action-btn" id="btn-copy-pwd-detail" title="Copia Password">${iconCopy}</button>
-        </div>
-        <div class="strength-meter">
-          <div class="strength-bar" id="strength-bar"></div>
-        </div>
-      </div>
-
-      <div class="field-item">
-        <label>URL</label>
-        <div class="input-actions-wrapper">
-          <input type="url" id="entry-url" value="${entry.url || ''}" placeholder="https://www.esempio.com">
-          <button class="action-btn" id="btn-open-url-detail" title="Apri Sito">${iconGlobe}</button>
-        </div>
-      </div>
-
-      <div class="field-item">
-        <label>Categoria</label>
-        <div class="input-wrapper">
-          <select id="entry-cat">
-            <option value="web" ${entry.category === 'web' ? 'selected' : ''}>🌐 Web</option>
-            <option value="app" ${entry.category === 'app' ? 'selected' : ''}>📱 App</option>
-            <option value="bank" ${entry.category === 'bank' ? 'selected' : ''}>🏦 Banca</option>
-            <option value="other" ${entry.category === 'other' ? 'selected' : ''}>📁 Altro</option>
-          </select>
-        </div>
-      </div>
-
-      <div class="field-item full">
-        <label>Note aggiuntive</label>
-        <div class="input-wrapper">
-          <textarea id="entry-notes" placeholder="Note aggiuntive...">${entry.notes || ''}</textarea>
-        </div>
-      </div>
-    </div>
-  `;
-
-  // Robust listeners
-  document.getElementById('btn-copy-user-detail').addEventListener('click', () => {
-    copyToClipboard(document.getElementById('entry-username').value, 'Username');
-  });
-  document.getElementById('btn-copy-pwd-detail').addEventListener('click', () => {
-    copyToClipboard(document.getElementById('entry-password').value, 'Password');
-  });
-  document.getElementById('btn-gen-detail').addEventListener('click', async () => {
-    document.getElementById('modal-generator').classList.add('open');
-    await generatePassword();
-  });
-  document.getElementById('btn-toggle-pwd-detail').addEventListener('click', () => {
-    const inp = document.getElementById('entry-password');
-    inp.type = inp.type === 'password' ? 'text' : 'password';
-  });
-  document.getElementById('btn-open-url-detail').addEventListener('click', () => {
-    const url = document.getElementById('entry-url').value;
-    if (url) window.vaultAPI.openExternal(url);
-    else toast('Nessun URL da aprire.', 'error');
-  });
-  document.getElementById('entry-password').addEventListener('input', e => {
-    updateStrengthBar(e.target.value);
-  });
-
-  updateStrengthBar(entry.password || '');
+$('search-box').oninput = render;
+async function selectEntry(entry = null) {
+  if (!await discard() || !state.vault) return;
+  resetDetail(); state.current = entry; $('empty-detail').hidden = true; $('detail-form').hidden = false;
+  const source = entry || { category: 'web' };
+  for (const key of ['name', 'username', 'password', 'url', 'notes']) $(`entry-${key}`).value = source[key] || '';
+  $('entry-cat').value = source.category || 'other';
+  $('detail-title').textContent = entry?.name || 'Nuova voce'; $('btn-delete-entry').hidden = !entry;
+  $('entry-dates').textContent = entry?.createdAt ? `Creata il ${new Date(entry.createdAt).toLocaleDateString('it-IT')} · Modificata il ${new Date(entry.updatedAt || entry.createdAt).toLocaleDateString('it-IT')}` : '';
+  state.dirty = !entry; updateStrength(); render();
+  if (!entry) $('entry-name').focus();
 }
-
-
-function newEntry() {
-  state.currentEntry = null;
-  state.editMode = true;
-  fillDetailForm({}); // Reset completo del form comprese le sezioni hero
-  showScreen('screen-detail');
-  document.getElementById('detail-title').textContent = 'Nuova voce';
-  document.getElementById('btn-delete-entry').style.display = 'none';
-  document.getElementById('entry-name').focus();
-}
-
+$('btn-new-entry').onclick = () => action(() => selectEntry());
+$('detail-form').oninput = () => { state.dirty = true; updateStrength(); };
+$('btn-discard').onclick = () => action(async () => { if (await discard()) { resetDetail(); render(); } });
+async function persist(vault) { const epoch = state.epoch; const result = check(await api.saveVault(vault)); if (epoch !== state.epoch || !state.vault) return false; state.vault = result.vault; render(); return true; }
 async function saveEntry() {
-  const name = document.getElementById('entry-name').value.trim();
-  if (!name) { toast('Inserisci un nome per la voce.', 'error'); return; }
-
-  const entry = {
-    id: document.getElementById('entry-id').value || generateId(),
-    name,
-    category: document.getElementById('entry-cat').value,
-    url: document.getElementById('entry-url').value.trim(),
-    username: document.getElementById('entry-username').value.trim(),
-    password: document.getElementById('entry-password').value,
-    notes: document.getElementById('entry-notes').value.trim(),
-    updatedAt: new Date().toISOString(),
-  };
-
-  const idx = state.vault.entries.findIndex(e => e.id === entry.id);
-  if (idx >= 0) {
-    state.vault.entries[idx] = entry;
-  } else {
-    entry.createdAt = entry.updatedAt;
-    state.vault.entries.unshift(entry);
-  }
-
-  const ok = await saveVault();
-  if (ok) {
-    state.currentEntry = entry;
-    renderEntries();
-    document.getElementById('detail-title').textContent = entry.name;
-    document.getElementById('entry-id').value = entry.id;
-    document.getElementById('btn-delete-entry').style.display = 'inline-flex';
-    toast('Salvato!', 'success');
-  }
+  if (!state.vault || $('detail-form').hidden || !$('detail-form').reportValidity()) return;
+  const timestamp = new Date().toISOString(), entry = { ...(state.current || {}), id: state.current?.id || crypto.randomUUID(), createdAt: state.current?.createdAt || timestamp, updatedAt: timestamp };
+  for (const key of ['name', 'username', 'password', 'url', 'notes']) entry[key] = $(`entry-${key}`).value;
+  entry.category = $('entry-cat').value;
+  if (!entry.name.trim()) throw new Error('Inserisci un nome.');
+  const next = structuredClone(state.vault), i = next.entries.findIndex(e => e.id === entry.id);
+  if (i < 0) next.entries.unshift(entry); else next.entries[i] = entry;
+  if (await persist(next)) { state.dirty = false; await selectEntry(state.vault.entries.find(e => e.id === entry.id)); toast('Voce salvata.'); }
 }
-
-async function deleteEntry() {
-  const id = document.getElementById('entry-id').value;
-  if (!id) return;
-  if (!confirm('Eliminare questa voce? L\'azione non può essere annullata.')) return;
-
-  state.vault.entries = state.vault.entries.filter(e => e.id !== id);
-  const ok = await saveVault();
-  if (ok) {
-    state.currentEntry = null;
-    renderEntries();
-    showScreen('screen-vault');
-    toast('Voce eliminata.', 'info');
-  }
-}
-
-// ─── IMPORT ──────────────────────────────────────────────────────────────────
-async function importGooglePasswords() {
+$('detail-form').onsubmit = e => { e.preventDefault(); if (working) return; working = true; $('btn-save-entry').disabled = true; action(saveEntry).finally(() => { working = false; $('btn-save-entry').disabled = false; }); };
+$('btn-delete-entry').onclick = () => action(async () => { const id = state.current?.id; if (!id || !await modal('Elimina voce', body => body.append(element('p', 'Eliminare questa voce dal vault? La versione precedente resta nel backup automatico.')), 'Elimina')) return; const next = structuredClone(state.vault); next.entries = next.entries.filter(e => e.id !== id); if (await persist(next)) { resetDetail(); render(); toast('Voce eliminata.'); } });
+const copy = async text => { check(await api.copy(text)); toast('Copiato. Gli appunti verranno puliti automaticamente.'); };
+$('copy-user').onclick = () => action(() => copy($('entry-username').value)); $('copy-password').onclick = () => action(() => copy($('entry-password').value));
+$('toggle-password').onclick = () => { $('entry-password').type = $('entry-password').type === 'password' ? 'text' : 'password'; };
+$('open-url').onclick = () => action(async () => check(await api.openExternal($('entry-url').value)));
+$('branding').onclick = e => { e.preventDefault(); action(async () => check(await api.openExternal(e.currentTarget.href))); };
+async function generator() {
   if (!state.vault) return;
-
-  const filePath = await window.vaultAPI.selectCsvFile();
-  if (!filePath) return;
-
-  try {
-    const csvData = await window.vaultAPI.readFile(filePath);
-    const lines = csvData.split(/\r?\n/).filter(line => line.trim() !== '');
-    if (lines.length < 2) {
-      toast('Il file CSV sembra vuoto.', 'error');
-      return;
-    }
-
-    // Google CSV Headers (default): name,url,username,password,note
-    const headers = lines[0].split(',').map(h => h.trim().toLowerCase().replace(/^"|"$/g, ''));
-    const idx = {
-      name: headers.indexOf('name'),
-      url: headers.indexOf('url'),
-      username: headers.indexOf('username'),
-      password: headers.indexOf('password'),
-      note: headers.indexOf('note')
-    };
-
-    // Fallback per Chrome in italiano o altri nomi comuni
-    if (idx.name === -1) idx.name = headers.indexOf('nome');
-    if (idx.username === -1) idx.username = headers.indexOf('nome utente');
-    if (idx.note === -1) idx.note = headers.indexOf('nota');
-
-    let importedCount = 0;
-    let duplicateCount = 0;
-
-    for (let i = 1; i < lines.length; i++) {
-      // Semplice parsing CSV
-      const cols = lines[i].split(',').map(c => c.replace(/^"|"$/g, '').trim());
-      
-      const entry = {
-        id: generateId(),
-        name: idx.name !== -1 && cols[idx.name] ? cols[idx.name] : (idx.url !== -1 && cols[idx.url] ? new URL(cols[idx.url]).hostname : 'Importato'),
-        category: 'web',
-        url: idx.url !== -1 ? cols[idx.url] : '',
-        username: idx.username !== -1 ? cols[idx.username] : '',
-        password: idx.password !== -1 ? cols[idx.password] : '',
-        notes: idx.note !== -1 ? cols[idx.note] : 'Importato da Google Chrome CSV',
-        updatedAt: new Date().toISOString(),
-        createdAt: new Date().toISOString()
-      };
-
-      if (!entry.name || entry.name === 'undefined') entry.name = entry.url || 'Senza nome';
-
-      // Controllo duplicati (stesso URL e stesso Username)
-      const isDuplicate = state.vault.entries.some(e => 
-        e.url === entry.url && e.username === entry.username && e.password === entry.password
-      );
-
-      if (!isDuplicate) {
-        state.vault.entries.push(entry);
-        importedCount++;
-      } else {
-        duplicateCount++;
-      }
-    }
-
-    if (importedCount > 0) {
-      await saveVault();
-      renderEntries();
-      toast(`Importate ${importedCount} password.${duplicateCount ? ` (${duplicateCount} duplicati saltati)` : ''}`, 'success');
-    } else {
-      toast('Nessuna nuova password importata.', 'info');
-    }
-  } catch (err) {
-    console.error(err);
-    toast('Errore durante l\'importazione: ' + err.message, 'error');
-  }
+  const epoch = state.epoch;
+  const promise = modal('Genera una password', body => {
+    const output = element('output'); output.id = 'gen-output'; body.append(output);
+    const length = field('gen-length', 'Lunghezza', 'number', '20'); length.input.min = 8; length.input.max = 128; body.append(length.wrapper);
+    const checks = element('div', undefined, 'gen-checks');
+    for (const [id, label] of [['upper', 'A–Z'], ['lower', 'a–z'], ['digits', '0–9'], ['symbols', '!@#$']]) { const l = element('label'), input = element('input'); input.type = 'checkbox'; input.id = `gen-${id}`; input.checked = true; l.append(input, document.createTextNode(label)); checks.append(l); } body.append(checks);
+    const buttons = element('div', undefined, 'row'), refresh = element('button', 'Rigenera'), copyButton = element('button', 'Copia'); refresh.id = 'gen-refresh'; refresh.type = copyButton.type = 'button'; buttons.append(refresh, copyButton); body.append(buttons);
+    const regenerate = async () => { const options = { length: Number(length.input.value) }; for (const k of ['upper', 'lower', 'digits', 'symbols']) options[k] = $(`gen-${k}`).checked; const r = check(await api.generatePassword(options)); if (epoch === state.epoch && output.isConnected) output.textContent = r.password; };
+    refresh.onclick = () => action(regenerate); copyButton.onclick = () => action(() => copy(output.textContent));
+    // Conserva il risultato solo nel dialogo; viene cancellato alla chiusura/blocco.
+    action(regenerate);
+  }, $('detail-form').hidden ? '' : 'Usa questa');
+  const password = await promise;
+  if (typeof password === 'string' && epoch === state.epoch && state.vault && !$('detail-form').hidden) { $('entry-password').value = password; state.dirty = true; updateStrength(); }
 }
-
-// ─── PASSWORD STRENGTH ────────────────────────────────────────────────────────
-function updateStrengthBar(pwd) {
-  const { score, color } = measureStrength(pwd);
-  const bar = document.getElementById('strength-bar');
-  bar.style.width = score + '%';
-  bar.style.background = color;
-}
-
-// ─── GENERATOR ────────────────────────────────────────────────────────────────
-async function generatePassword() {
-  const length = parseInt(document.getElementById('gen-length').value);
-  const upper = document.getElementById('gen-upper').checked;
-  const lower = document.getElementById('gen-lower').checked;
-  const digits = document.getElementById('gen-digits').checked;
-  const symbols = document.getElementById('gen-symbols').checked;
-
-  const pwd = await window.vaultAPI.generatePassword({ length, upper, lower, digits, symbols });
-  document.getElementById('gen-output').textContent = pwd;
-}
-
-// ─── COPY ─────────────────────────────────────────────────────────────────────
-function copyToClipboard(text, label = 'Copiato') {
-  navigator.clipboard.writeText(text).then(() => {
-    const hint = document.getElementById('copy-hint');
-    hint.textContent = `✓ ${label} copiato!`;
-    hint.classList.add('show');
-    setTimeout(() => hint.classList.remove('show'), 2000);
-  });
-}
-
-// ─── EVENT LISTENERS ──────────────────────────────────────────────────────────
-document.addEventListener('DOMContentLoaded', async () => {
-  // USB scan
-  await scanUsb();
-
-  document.getElementById('btn-refresh-usb').addEventListener('click', scanUsb);
-  document.getElementById('btn-select-folder').addEventListener('click', async () => {
-    const folder = await window.vaultAPI.selectFolder();
-    if (!folder) return;
-    const hasVault = true; // assumi che potrebbe esistere
-    const drive = { path: folder, label: folder.split(/[\\/]/).pop() || folder, hasVault };
-    
-    // Aggiungi alla lista e seleziona
-    state.usbDrives.push(drive);
-    state.selectedUsb = drive;
-    
-    const dropdown = document.getElementById('usb-select');
-    const opt = document.createElement('option');
-    opt.value = state.usbDrives.length - 1;
-    opt.textContent = `📁 ${drive.label} (${folder})`;
-    dropdown.appendChild(opt);
-    dropdown.value = opt.value;
-    
-    updateLockButtons();
-  });
-
-  document.getElementById('btn-open-vault').addEventListener('click', openVault);
-  document.getElementById('btn-create-vault').addEventListener('click', createVault);
-  document.getElementById('master-pwd').addEventListener('keydown', e => {
-    if (e.key === 'Enter') openVault();
-  });
-
-  // Vault actions
-  document.getElementById('btn-lock').addEventListener('click', lockVault);
-  document.getElementById('btn-import').addEventListener('click', importGooglePasswords);
-  document.getElementById('btn-new-entry').addEventListener('click', newEntry);
-  document.getElementById('btn-new-entry-main').addEventListener('click', newEntry);
-  document.getElementById('btn-save-entry').addEventListener('click', saveEntry);
-  document.getElementById('btn-delete-entry').addEventListener('click', deleteEntry);
-  document.getElementById('btn-discard').addEventListener('click', () => {
-    if (state.currentEntry) {
-      selectEntry(state.currentEntry);
-    } else {
-      showScreen('screen-vault');
-    }
-  });
-
-  // Search
-  document.getElementById('search-box').addEventListener('input', e => {
-    state.searchQuery = e.target.value;
-    renderEntries();
-  });
-
-  // Categories
-  document.querySelectorAll('.cat-item').forEach(el => {
-    el.addEventListener('click', () => {
-      document.querySelectorAll('.cat-item').forEach(i => i.classList.remove('active'));
-      el.classList.add('active');
-      state.currentCat = el.dataset.cat;
-      renderEntries();
-    });
-  });
-
-  // Password related listeners are now handled dynamically in fillDetailForm
-
-  // Generator
-  const btnGenerate = document.getElementById('btn-generate');
-  if (btnGenerate) {
-    btnGenerate.addEventListener('click', async () => {
-      document.getElementById('modal-generator').classList.add('open');
-      await generatePassword();
-    });
-  }
-
-  document.getElementById('gen-length').addEventListener('input', e => {
-    document.getElementById('gen-length-val').textContent = e.target.value;
-    generatePassword();
-  });
-
-  ['gen-upper','gen-lower','gen-digits','gen-symbols'].forEach(id => {
-    document.getElementById(id).addEventListener('change', generatePassword);
-  });
-
-  document.getElementById('btn-gen-refresh').addEventListener('click', generatePassword);
-
-  document.getElementById('gen-output').addEventListener('click', () => {
-    const pwd = document.getElementById('gen-output').textContent;
-    if (pwd && pwd !== '—') {
-      navigator.clipboard.writeText(pwd);
-      toast('Password copiata!', 'success');
-    }
-  });
-
-  document.getElementById('btn-gen-close').addEventListener('click', () => {
-    document.getElementById('modal-generator').classList.remove('open');
-  });
-
-  document.getElementById('btn-gen-use').addEventListener('click', () => {
-    const pwd = document.getElementById('gen-output').textContent;
-    if (pwd && pwd !== '—') {
-      document.getElementById('entry-password').value = pwd;
-      document.getElementById('entry-password').type = 'text';
-      updateStrengthBar(pwd);
-      document.getElementById('modal-generator').classList.remove('open');
-    }
-  });
-
-  // Branding Links
-  document.getElementById('link-branding').addEventListener('click', () => {
-    window.vaultAPI.openExternal('https://www.cosmonet.info');
-  });
-  document.getElementById('link-support').addEventListener('click', () => {
-    window.vaultAPI.openExternal('https://www.cosmonet.info/community/');
-  });
-
-  // Close modal on overlay click
-  document.getElementById('modal-generator').addEventListener('click', e => {
-    if (e.target === e.currentTarget) e.currentTarget.classList.remove('open');
-  });
+$('btn-generate').onclick = () => action(generator);
+$('btn-import').onclick = () => action(async () => { if (!await discard()) return; const epoch = state.epoch, r = check(await api.importCsv()); if (r.canceled || epoch !== state.epoch) return; state.vault = r.vault; resetDetail(); render(); toast(`Importate: ${r.imported} · duplicate: ${r.duplicate} · scartate: ${r.discarded}.\nCancella il CSV in chiaro dopo l'importazione.`); });
+document.addEventListener('keydown', e => {
+  if (!state.vault || $('dialog').open) return;
+  if (e.key === 'Escape') { action(async () => { if (await discard()) { resetDetail(); render(); } }); return; }
+  if (!(e.ctrlKey || e.metaKey)) return;
+  const key = e.key.toLowerCase(); if (!['n', 'f', 's', 'l'].includes(key)) return; e.preventDefault();
+  if (key === 'n') action(() => selectEntry()); if (key === 'f') $('search-box').focus(); if (key === 's') $('detail-form').requestSubmit(); if (key === 'l') { api.lock(); locked(); }
 });
+for (const event of ['pointerdown', 'keydown', 'pointermove', 'wheel']) document.addEventListener(event, () => { if (state.vault && Date.now() - activityAt > 1000) { activityAt = Date.now(); api.activity(); } }, { passive: true });
+window.addEventListener('beforeunload', () => api.lock());
+action(scan);

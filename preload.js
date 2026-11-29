@@ -1,15 +1,11 @@
-// preload.js - Bridge sicuro tra renderer e main process
+'use strict';
 const { contextBridge, ipcRenderer } = require('electron');
-
 contextBridge.exposeInMainWorld('vaultAPI', {
-  scanUsb: () => ipcRenderer.invoke('scan-usb'),
-  createVault: (data) => ipcRenderer.invoke('create-vault', data),
-  openVault: (data) => ipcRenderer.invoke('open-vault', data),
-  saveVault: (data) => ipcRenderer.invoke('save-vault', data),
-  generatePassword: (opts) => ipcRenderer.invoke('generate-password', opts),
-  selectFolder: () => ipcRenderer.invoke('select-folder'),
-  selectCsvFile: () => ipcRenderer.invoke('select-csv-file'),
-  readFile: (path) => ipcRenderer.invoke('read-file', path),
-  openExternal: (url) => ipcRenderer.send('open-external', url),
-  platform: process.platform,
+  scanUsb: () => ipcRenderer.invoke('scan-usb'), selectFolder: () => ipcRenderer.invoke('select-folder'),
+  createVault: data => ipcRenderer.invoke('create-vault', data), openVault: data => ipcRenderer.invoke('open-vault', data),
+  saveVault: vault => ipcRenderer.invoke('save-vault', vault), importCsv: () => ipcRenderer.invoke('import-csv'),
+  generatePassword: options => ipcRenderer.invoke('generate-password', options), copy: text => ipcRenderer.invoke('copy', { text }),
+  openExternal: url => ipcRenderer.invoke('open-external', url), lock: () => ipcRenderer.send('lock'), activity: () => ipcRenderer.send('activity'),
+  onLock: callback => ipcRenderer.on('locked', () => callback()),
+  onClipboardError: callback => ipcRenderer.on('clipboard-error', () => callback()),
 });

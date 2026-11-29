@@ -1,0 +1,77 @@
+'use strict';
+const assert = require('node:assert/strict');
+const fs = require('node:fs'), path = require('node:path'), os = require('node:os');
+const { dialog, clipboard, powerMonitor } = require('electron');
+exports.run = async ({ app, window, store, describe, lock, clearClipboard, timers }) => {
+  const timeout = setTimeout(() => { console.error('Timeout verifica desktop'); app.exit(1); }, 60000);
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'vaultkey-desktop-'));
+  const errors = [], dialogs = [], oldDialog = dialog.showOpenDialog;
+  window.webContents.on('console-message', event => { if (event.level === 'error') errors.push(event.message); });
+  const js = source => window.webContents.executeJavaScript(source, true);
+  const pause = ms => new Promise(resolve => setTimeout(resolve, ms));
+  const wait = async condition => { for (let n = 0; n < 120; n++) { if (await js(condition)) return; await pause(100); } throw new Error(`Attesa scaduta: ${condition}`); };
+  dialog.showOpenDialog = async () => { const file = dialogs.shift(); assert.ok(file, 'Dialogo non previsto'); return { canceled: false, filePaths: [file] }; };
+  try {
+    await pause(1800);
+    assert.equal(await js(`typeof api.readFile`), 'undefined'); assert.equal(await js(`typeof api.totp`), 'undefined');
+    assert.equal(window.webContents.getLastWebPreferences().sandbox, true);
+    const empty = path.join(root, 'vuoto'); fs.mkdirSync(empty); dialogs.push(empty);
+    const browse = await js(`api.selectFolder()`); assert.equal(browse.choice.hasVault, false);
+    assert.equal((await js(`api.openVault({choice:${JSON.stringify(browse.choice.id)},masterPassword:'qualunque'})`)).code, 'MISSING');
+    for (const [file, fixture] of [['vaultkey.vk','legacy.vk.fixture'],['vaultkey.salt','legacy.salt.fixture']]) fs.copyFileSync(path.join(__dirname, '../test/fixtures', fixture), path.join(root, file));
+    const choice = describe(root);
+    await js(`addChoice(${JSON.stringify(choice)}); $('master-pwd').value='fixture-v1'; unlock()`);
+    assert.ok(store.session, 'Sblocco v1 dentro Electron'); assert.equal(store.session.vault.version, 2);
+    assert.equal(fs.readFileSync(path.join(root, 'vaultkey.vk'), 'utf8')[0], '{'); assert.equal(await js(`$('master-pwd').value`), '');
+    console.log(`scrypt e migrazione verificati dentro Electron ${process.versions.electron}, Node ${process.versions.node}`);
+    const vault = store.vault;
+    vault.entries = [{ id: 'xss', name: '<img src=x onerror=alert(1)>', username: '<script>alert(1)</script>', password: ' finta,"password" ', notes: '</textarea><img src=x>', url: 'https://example.com', category: 'web', createdAt: '2024-01-01T00:00:00.000Z' }];
+    const saved = await js(`api.saveVault(${JSON.stringify(vault)})`); assert.ok(saved.success, saved.error); await js(`enter(${JSON.stringify(saved.vault)}); selectEntry(state.vault.entries[0])`);
+    assert.equal(await js(`$('entry-name').value`), vault.entries[0].name); assert.equal(await js(`document.querySelectorAll('#detail-form img,#detail-form script,#entries-list script').length`), 0);
+    assert.equal((await js(`api.openExternal('file:///C:/Windows/System32/calc.exe')`)).success, false);
+    await js(`$('btn-generate').click()`); await wait(`$('gen-output')?.textContent.length === 20`); await js(`$('dialog-ok').click()`); await wait(`!$('dialog').open`); assert.equal(await js(`$('entry-password').value.length`), 20);
+    await js(`saveEntry()`); assert.equal(store.vault.entries[0].createdAt, '2024-01-01T00:00:00.000Z');
+    console.log('Desktop: DOM sicuro e generatore verificati');
+    for (const url of ['google.com', 'android://hash@com.example', '']) {
+      await js(`$('entry-url').value=${JSON.stringify(url)}; $('entry-password').value=''; state.dirty=true`);
+      assert.equal(await js(`$('detail-form').checkValidity()`), true);
+      await js(`$('detail-form').requestSubmit()`);
+      await wait(`state.dirty === false && !working`);
+      assert.equal(store.vault.entries[0].url, url); assert.equal(store.vault.entries[0].password, '');
+      if (url) assert.equal((await js(`api.openExternal(${JSON.stringify(url)})`)).success, false);
+    }
+    const reopenedEmpty = await js(`api.openVault({choice:${JSON.stringify(choice.id)},masterPassword:'fixture-v1'})`);
+    assert.equal(reopenedEmpty.success, true); assert.equal(reopenedEmpty.vault.entries[0].password, '');
+    console.log('Desktop: salvataggio password vuota e URL liberi verificato; Apri rifiuta schemi non http/https');
+    const csv = path.join(root, 'finto.csv'); fs.writeFileSync(csv, '\uFEFFname,url,username,password,note\r\nCSV,https://csv.example.com,u,"  pa,ss""word  ","nota\r\nmultilinea"\r\nPassword vuota,no,u,,n\r\n'); dialogs.push(csv);
+    await js(`$('btn-import').click()`); await wait(`state.vault.entries.some(e=>e.name==='CSV')`);
+    assert.equal(store.vault.entries.find(e => e.name === 'CSV').password, '  pa,ss"word  '); assert.match(await js(`$('toast-container').textContent`), /Importate: 1 · duplicate: 0 · scartate: 1/);
+    dialogs.push(csv); await js(`$('btn-import').click()`); await wait(`$('toast-container').textContent.includes('duplicate: 1')`);
+    console.log('Desktop: CSV e conteggi verificati');
+    // Forza un errore di backup: il modello salvato in memoria non deve cambiare.
+    const file = path.join(root, 'vaultkey.vk'), previous = store.vault; fs.unlinkSync(`${file}.bak`); fs.mkdirSync(`${file}.bak`);
+    await js(`selectEntry(state.vault.entries[0])`);
+    await js(`$('entry-name').value='Non salvata'; state.dirty=true; saveEntry().catch(e=>toast(e.message,true))`);
+    assert.deepEqual(store.vault, previous); assert.deepEqual(await js(`state.vault`), previous); assert.match(await js(`$('toast-container').textContent`), /Errore|sola lettura|negato/i);
+    console.log('Desktop: rollback verificato');
+    assert.equal(timers().inactivity._idleTimeout, 300000);
+    const copied = await js(`api.copy('segreto-finto')`); assert.ok(copied.success); assert.equal(await clipboard.readText(), 'segreto-finto'); assert.equal(timers().clipboardTimer._idleTimeout, 30000);
+    console.log('Desktop: copia verificata');
+    await clipboard.writeText('testo scritto dopo'); await clearClipboard(); assert.equal(await clipboard.readText(), 'testo scritto dopo');
+    await js(`api.copy('da-cancellare')`); await timers().clipboardTimer._onTimeout(); assert.equal(await clipboard.readText(), '');
+    console.log('Desktop: pulizia appunti verificata');
+    powerMonitor.emit('suspend'); await wait(`state.vault === null`); assert.equal(store.session, null);
+    console.log('Desktop: sospensione verificata');
+    assert.equal(await js(`$('entry-password').value + $('entry-notes').value + $('search-box').value + $('toast-container').textContent`), '');
+    fs.rmdirSync(`${file}.bak`);
+    const reopened = await js(`api.openVault({choice:${JSON.stringify(choice.id)},masterPassword:'fixture-v1'})`); assert.ok(reopened.success, reopened.error); await js(`enter(${JSON.stringify(reopened.vault)})`);
+    timers().inactivity._onTimeout(); await wait(`state.vault === null`); assert.equal(store.session, null);
+    const again = await js(`api.openVault({choice:${JSON.stringify(choice.id)},masterPassword:'fixture-v1'})`); assert.ok(again.success, again.error); await js(`enter(${JSON.stringify(again.vault)})`);
+    powerMonitor.emit('lock-screen'); await wait(`state.vault === null`);
+    const created = await js(`api.createVault({choice:${JSON.stringify(browse.choice.id)},masterPassword:'nuova-password-finta',confirmation:'nuova-password-finta'})`); assert.ok(created.success, created.error); lock();
+    const denied = await js(`api.createVault({choice:${JSON.stringify(browse.choice.id)},masterPassword:'nuova-password-finta',confirmation:'nuova-password-finta'})`); assert.equal(denied.code, 'EXISTS');
+    assert.deepEqual(errors, []);
+    console.log('Desktop superato: scrypt, v1/v2, IPC, XSS, CSV, rollback, no overwrite, pulizia DOM/appunti, sospensione, blocco schermo e timer fissi 300/30s (callback invocate nella prova).');
+  } finally { clearTimeout(timeout); dialog.showOpenDialog = oldDialog; lock(); window.destroy(); fs.rmSync(root, { recursive: true, force: true }); }
+  app.quit();
+};
